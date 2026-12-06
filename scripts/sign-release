@@ -37,7 +37,7 @@ if len(sys.argv) <= 1:
     sys.exit(1)
 
 if match := re.match(
-    "^https://github.com/Oppzippy/OpenSCQ30/actions/runs/([0-9+]+)",
+    "^https://github.com/martinwassimx/Soundcore-Headphones-Controller/actions/runs/([0-9+]+)",
     sys.argv[1],
     re.RegexFlag.IGNORECASE,
 ):
@@ -54,7 +54,7 @@ android_keystore_password = getpass(f"{android_signing_key} password: ")
 print("Waiting for workflow to finish")
 while True:
     workflow = requests.get(
-        f"https://api.github.com/repos/Oppzippy/OpenSCQ30/actions/runs/{actions_run_id}",
+        f"https://api.github.com/repos/martinwassimx/Soundcore-Headphones-Controller/actions/runs/{actions_run_id}",
         auth=("Bearer", github_token),
     ).json()
     if workflow["status"] == "completed":
@@ -64,7 +64,7 @@ while True:
 
 print("Downloading artifacts")
 workflow_artifacts = requests.get(
-    f"https://api.github.com/repos/Oppzippy/OpenSCQ30/actions/runs/{actions_run_id}/artifacts",
+    f"https://api.github.com/repos/martinwassimx/Soundcore-Headphones-Controller/actions/runs/{actions_run_id}/artifacts",
     auth=("Bearer", github_token),
 ).json()
 for artifact in workflow_artifacts["artifacts"]:

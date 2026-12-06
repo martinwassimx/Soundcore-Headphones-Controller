@@ -24,7 +24,7 @@
     <string name="delete_confirm">确定要删除“%s”吗？</string>
     <string name="back">返回</string>
     <string name="info">信息</string>
-    <string name="source_code" tools:ignore="TypographyOther">&lt;p&gt;源代码和错误报告请访问 &lt;a href=https://github.com/Oppzippy/OpenSCQ30&gt;https://github.com/Oppzippy/OpenSCQ30&lt;/a&gt;。&lt;/p&gt; &lt;br&gt; &lt;p&gt;版权所有 (C) Kyle Scheuing&lt;/p&gt; &lt;br&gt; &lt;p&gt;本程序是自由软件：您可以根据自由软件基金会发布的 GNU 通用公共许可证（第 3 版或您选择的任何更高版本）的条款， 重新分发和/或修改它。&lt;/p&gt; &lt;br&gt; &lt;p&gt;本程序的发布是希望它能派上用场， 但不提供任何保证；甚至不提供适销性 或特定用途适用性的默示保证。详情请参阅 GNU 通用公共许可证。&lt;/p&gt; &lt;br&gt; &lt;p&gt;您应该已随本程序收到一份 GNU 通用公共许可证的副本。 如果没有，请参阅 &amp;lt;&lt;a href=https://www.gnu.org/licenses/&gt;https://www.gnu.org/licenses/&lt;/a&gt;&gt;。&lt;/p&gt;</string>
+    <string name="source_code" tools:ignore="TypographyOther">&lt;p&gt;源代码和错误报告请访问 &lt;a href=https://github.com/martinwassimx/Soundcore-Headphones-Controller&gt;https://github.com/martinwassimx/Soundcore-Headphones-Controller&lt;/a&gt;。&lt;/p&gt; &lt;br&gt; &lt;p&gt;版权所有 (C) Kyle Scheuing&lt;/p&gt; &lt;br&gt; &lt;p&gt;本程序是自由软件：您可以根据自由软件基金会发布的 GNU 通用公共许可证（第 3 版或您选择的任何更高版本）的条款， 重新分发和/或修改它。&lt;/p&gt; &lt;br&gt; &lt;p&gt;本程序的发布是希望它能派上用场， 但不提供任何保证；甚至不提供适销性 或特定用途适用性的默示保证。详情请参阅 GNU 通用公共许可证。&lt;/p&gt; &lt;br&gt; &lt;p&gt;您应该已随本程序收到一份 GNU 通用公共许可证的副本。 如果没有，请参阅 &amp;lt;&lt;a href=https://www.gnu.org/licenses/&gt;https://www.gnu.org/licenses/&lt;/a&gt;&gt;。&lt;/p&gt;</string>
     <string name="khz">%s kHz</string>
     <string name="replace">替换</string>
     <string name="connected_to">已连接到 %s</string>
@@ -65,7 +65,7 @@
     <string name="import_">导入</string>
     <string name="search">搜索</string>
     <string name="no_items_found">未找到项目</string>
-    <string name="version_2_breaking_changes">&lt;h1&gt;已更新到 OpenSCQ30 v2&lt;/h1&gt; &lt;br&gt; &lt;b&gt;破坏性变更&lt;/b&gt; &lt;ul&gt; &lt;li&gt;自定义均衡器配置现在与设备绑定。旧版均衡器配置必须在连接设备后，在“迁移旧版均衡器配置”页面中进行迁移。&lt;/li&gt; &lt;li&gt;快速预设现在以另一种格式存储，且无法自动迁移，需要重新创建。&lt;/li&gt; &lt;li&gt;设备型号自动检测已被移除，添加设备时需要手动选择设备型号。&lt;/li&gt; &lt;/ul&gt; &lt;p&gt;详情请参阅 &lt;a href=https://github.com/Oppzippy/OpenSCQ30/blob/master/CHANGELOG.md&gt;CHANGELOG.md&lt;/a&gt;。&lt;/p&gt;</string>
+    <string name="version_2_breaking_changes">&lt;h1&gt;已更新到 OpenSCQ30 v2&lt;/h1&gt; &lt;br&gt; &lt;b&gt;破坏性变更&lt;/b&gt; &lt;ul&gt; &lt;li&gt;自定义均衡器配置现在与设备绑定。旧版均衡器配置必须在连接设备后，在“迁移旧版均衡器配置”页面中进行迁移。&lt;/li&gt; &lt;li&gt;快速预设现在以另一种格式存储，且无法自动迁移，需要重新创建。&lt;/li&gt; &lt;li&gt;设备型号自动检测已被移除，添加设备时需要手动选择设备型号。&lt;/li&gt; &lt;/ul&gt; &lt;p&gt;详情请参阅 &lt;a href=https://github.com/martinwassimx/Soundcore-Headphones-Controller/blob/main/CHANGELOG.md&gt;CHANGELOG.md&lt;/a&gt;。&lt;/p&gt;</string>
     <string name="delete_quick_preset">删除快速预设</string>
     <string name="error_deleting_quick_preset">删除快速预设出错</string>
     <string name="connecting">正在连接</string>
