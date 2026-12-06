@@ -123,3 +123,47 @@ impl Config {
         receiver
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_config_file_uses_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = Config::load_or_default(dir.path().join("missing.toml"));
+        assert_eq!(config.get(), &ConfigInner::default());
+    }
+
+    #[test]
+    fn corrupted_config_file_falls_back_to_defaults_without_deleting_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("corrupted.toml");
+        fs::write(&path, "not = [valid toml").unwrap();
+
+        assert!(Config::new(path.clone()).is_err());
+
+        let config = Config::load_or_default(path.clone());
+        assert_eq!(config.get(), &ConfigInner::default());
+        assert!(path.exists());
+    }
+
+    #[test]
+    fn modify_creates_parent_dirs_and_persists_atomically() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("nested").join("openscq30-gui-config.toml");
+
+        let mut config = Config::load_or_default(path.clone());
+        let receiver = config.modify(|inner| {
+            inner.preferred_language = Some("de".to_owned());
+            inner.theme = AppTheme::Dark;
+        });
+        futures::executor::block_on(receiver).unwrap().unwrap();
+
+        assert!(!path.with_extension("toml.tmp").exists());
+
+        let reloaded = Config::new(path).unwrap();
+        assert_eq!(reloaded.get().preferred_language.as_deref(), Some("de"));
+        assert_eq!(reloaded.get().theme, AppTheme::Dark);
+    }
+}

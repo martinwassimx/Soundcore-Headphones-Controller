@@ -84,3 +84,72 @@ pub fn delete(connection: &Connection, model: DeviceModel, name: String) -> Resu
     )?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage::migration::{MIGRATIONS, migrate};
+
+    fn setup_db() -> Connection {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn, MIGRATIONS).unwrap();
+        conn
+    }
+
+    #[test]
+    fn upsert_fetch_and_delete_round_trip() {
+        let conn = setup_db();
+        let model = DeviceModel::SoundcoreA3028;
+
+        upsert(&conn, model, "Bass Boost".to_owned(), vec![30, 20, 0]).unwrap();
+        let fetched = fetch(&conn, model, "Bass Boost".to_owned()).unwrap();
+        assert_eq!(fetched, vec![30, 20, 0]);
+
+        let all = fetch_all(&conn, model).unwrap();
+        assert_eq!(all, vec![("Bass Boost".to_owned(), vec![30, 20, 0])]);
+
+        delete(&conn, model, "Bass Boost".to_owned()).unwrap();
+        assert!(matches!(
+            fetch(&conn, model, "Bass Boost".to_owned()),
+            Err(Error::NotFound { .. })
+        ));
+    }
+
+    #[test]
+    fn upsert_updates_name_on_duplicate_values_and_values_on_duplicate_name() {
+        let conn = setup_db();
+        let model = DeviceModel::SoundcoreA3028;
+
+        upsert(&conn, model, "Profile A".to_owned(), vec![10, 20]).unwrap();
+        upsert(&conn, model, "Profile A".to_owned(), vec![15, 25]).unwrap();
+        upsert(&conn, model, "Profile B".to_owned(), vec![15, 25]).unwrap();
+
+        let all = fetch_all(&conn, model).unwrap();
+        assert_eq!(all, vec![("Profile B".to_owned(), vec![15, 25])]);
+    }
+
+    #[test]
+    fn bulk_upsert_stores_all_profiles_transactionally() {
+        let mut conn = setup_db();
+        let model = DeviceModel::SoundcoreA3040;
+
+        bulk_upsert(
+            &mut conn,
+            model,
+            vec![
+                ("One".to_owned(), vec![1, 2]),
+                ("Two".to_owned(), vec![3, 4]),
+            ],
+        )
+        .unwrap();
+
+        let all = fetch_all(&conn, model).unwrap();
+        assert_eq!(
+            all,
+            vec![
+                ("One".to_owned(), vec![1, 2]),
+                ("Two".to_owned(), vec![3, 4]),
+            ]
+        );
+    }
+}
