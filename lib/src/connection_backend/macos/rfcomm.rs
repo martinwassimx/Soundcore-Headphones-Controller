@@ -72,8 +72,7 @@ impl RfcommBackend for MacosRfcommBackend {
                 })
                 .collect())
         })
-        .await
-        .unwrap()
+        .await?
     }
 
     async fn connect(
@@ -119,8 +118,7 @@ impl RfcommBackend for MacosRfcommBackend {
                 }
             },
         )
-        .await
-        .unwrap()
+        .await?
     }
 }
 
@@ -696,8 +694,7 @@ impl RfcommConnection for MacosRfcommConnection {
                 location: Location::caller(),
             })?;
         tokio::task::spawn_blocking(move || response_receiver.recv())
-            .await
-            .expect("connection thread panicked while handling a write")
+            .await?
             .map_err(|err| connection::Error::Other {
                 source: Box::new(err),
                 location: Location::caller(),

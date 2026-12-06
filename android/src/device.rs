@@ -33,7 +33,18 @@ impl OpenSCQ30Device {
                     if inner.connection_status().changed().await.is_err() {
                         break;
                     }
-                    if let Some(callback) = connection_status_callback.lock().unwrap().as_ref() {
+                    let callback = {
+                        connection_status_callback
+                            .lock()
+                            .unwrap_or_else(|poisoned| {
+                                tracing::error!(
+                                    "connection_status_callback mutex poisoned; recovering"
+                                );
+                                poisoned.into_inner()
+                            })
+                            .clone()
+                    };
+                    if let Some(callback) = callback {
                         callback.on_change(serializable::ConnectionStatus(
                             inner.connection_status().borrow().to_owned(),
                         ));
@@ -52,7 +63,18 @@ impl OpenSCQ30Device {
                     if watcher.changed().await.is_err() {
                         break;
                     }
-                    if let Some(callback) = watch_for_changes_callback.lock().unwrap().as_ref() {
+                    let callback = {
+                        watch_for_changes_callback
+                            .lock()
+                            .unwrap_or_else(|poisoned| {
+                                tracing::error!(
+                                    "watch_for_changes_callback mutex poisoned; recovering"
+                                );
+                                poisoned.into_inner()
+                            })
+                            .clone()
+                    };
+                    if let Some(callback) = callback {
                         callback.on_notify();
                     }
                 }
@@ -71,11 +93,27 @@ impl OpenSCQ30Device {
 #[uniffi::export(async_runtime = "tokio")]
 impl OpenSCQ30Device {
     pub fn set_connection_status_callback(&self, callback: Arc<dyn ConnectionStatusCallback>) {
-        *self.connection_status_callback.lock().unwrap() = Some(callback);
+        let mut guard = self
+            .connection_status_callback
+            .lock()
+            .unwrap_or_else(|poisoned| {
+                tracing::error!("connection_status_callback mutex poisoned on set; recovering");
+                poisoned.into_inner()
+            });
+        *guard = Some(callback);
+        self.connection_status_callback.clear_poison();
     }
 
     fn set_watch_for_changes_callback(&self, callback: Arc<dyn NotificationCallback>) {
-        *self.watch_for_changes_callback.lock().unwrap() = Some(callback);
+        let mut guard = self
+            .watch_for_changes_callback
+            .lock()
+            .unwrap_or_else(|poisoned| {
+                tracing::error!("watch_for_changes_callback mutex poisoned on set; recovering");
+                poisoned.into_inner()
+            });
+        *guard = Some(callback);
+        self.watch_for_changes_callback.clear_poison();
     }
 
     pub fn model(&self) -> serializable::DeviceModel {
@@ -135,4 +173,97 @@ pub trait ConnectionStatusCallback: Send + Sync {
 #[uniffi::export(with_foreign)]
 pub trait NotificationCallback: Send + Sync {
     fn on_notify(&self);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use async_trait::async_trait;
+    use openscq30_lib::{
+        DeviceModel,
+        connection::ConnectionStatus,
+        device,
+        settings::{CategoryId, Setting, SettingId, Value},
+    };
+    use tokio::sync::watch;
+
+    struct DummyDevice {
+        status_tx: watch::Sender<ConnectionStatus>,
+        changes_tx: watch::Sender<()>,
+    }
+
+    #[async_trait]
+    impl LibOpenSCQ30Device for DummyDevice {
+        fn connection_status(&self) -> watch::Receiver<ConnectionStatus> {
+            self.status_tx.subscribe()
+        }
+        fn model(&self) -> DeviceModel {
+            DeviceModel::SoundcoreA3028
+        }
+        fn categories(&self) -> Vec<CategoryId> {
+            Vec::new()
+        }
+        fn settings_in_category(&self, _category_id: &CategoryId) -> Vec<SettingId> {
+            Vec::new()
+        }
+        fn setting(&self, _setting_id: &SettingId) -> Option<Setting> {
+            None
+        }
+        fn watch_for_changes(&self) -> watch::Receiver<()> {
+            self.changes_tx.subscribe()
+        }
+        async fn set_setting_values(&self, _values: Vec<(SettingId, Value)>) -> device::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn callback_does_not_hold_mutex_guard_and_recovers_from_poison() {
+        let (status_tx, _) = watch::channel(ConnectionStatus::Connected);
+        let (changes_tx, _) = watch::channel(());
+        let inner = Arc::new(DummyDevice {
+            status_tx: status_tx.clone(),
+            changes_tx: changes_tx.clone(),
+        });
+        let device = Arc::new(OpenSCQ30Device::new(inner).await);
+
+        // Poison connection_status_callback intentionally
+        let mutex_clone = device.connection_status_callback.clone();
+        let _ = std::thread::spawn(move || {
+            let _g = mutex_clone.lock().unwrap();
+            panic!("intentional poison");
+        })
+        .join();
+        assert!(device.connection_status_callback.is_poisoned());
+
+        struct ReentrantCallback {
+            device: Arc<OpenSCQ30Device>,
+            called: Arc<std::sync::atomic::AtomicBool>,
+            notify: Arc<tokio::sync::Notify>,
+        }
+        impl ConnectionStatusCallback for ReentrantCallback {
+            fn on_change(&self, _status: serializable::ConnectionStatus) {
+                // Must not deadlock: mutex guard was dropped before invoking on_change
+                drop(self.device.connection_status_callback.try_lock().unwrap());
+                self.called.store(true, std::sync::atomic::Ordering::SeqCst);
+                self.notify.notify_one();
+            }
+        }
+
+        let called = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let notify = Arc::new(tokio::sync::Notify::new());
+        device.set_connection_status_callback(Arc::new(ReentrantCallback {
+            device: device.clone(),
+            called: called.clone(),
+            notify: notify.clone(),
+        }));
+        assert!(!device.connection_status_callback.is_poisoned());
+
+        tokio::task::yield_now().await;
+        status_tx.send_replace(ConnectionStatus::Disconnected);
+        tokio::time::timeout(std::time::Duration::from_secs(1), notify.notified())
+            .await
+            .expect("callback timed out");
+        assert!(called.load(std::sync::atomic::Ordering::SeqCst));
+    }
 }

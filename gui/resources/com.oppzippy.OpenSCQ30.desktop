@@ -2,7 +2,7 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=OpenSCQ30
+Name=Soundcore-Headphones-Controller
 Exec=openscq30-gui
 Icon=com.oppzippy.OpenSCQ30
 Terminal=false

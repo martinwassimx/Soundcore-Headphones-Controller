@@ -1,5 +1,5 @@
 language-name = 한국어
-openscq30 = OpenSCQ30
+openscq30 = Soundcore-Headphones-Controller
 device-selection = 기기 선택
 select-device = 기기 선택
 connect = 연결
@@ -46,3 +46,6 @@ default = 기본값
 settings = 설정
 preferred-language = 선호 언어
 color-hue-in-degrees = 색조 각도
+no-devices-found = 아직 페어링된 기기가 없습니다
+no-devices-found-hint = 시스템 블루투스 설정에서 Soundcore 기기를 페어링한 후 여기에 추가하거나 데모 모드를 사용해 보세요.
+no-bluetooth-devices-found = 일치하는 블루투스 기기를 찾을 수 없습니다. 기기의 전원이 켜져 있고 시스템 블루투스 설정에 연결되어 있는지 확인하거나 데모 모드를 활성화하세요.

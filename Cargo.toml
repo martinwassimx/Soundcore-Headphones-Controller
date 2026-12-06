@@ -15,8 +15,8 @@ resolver = "3"
 [workspace.package]
 version = "2.13.0"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/Oppzippy/OpenSCQ30"
-authors = ["Kyle Scheuing <kyle@kylescheuing.com>"]
+repository = "https://github.com/martinwassimx/Soundcore-Headphones-Controller"
+authors = ["Martin", "Kyle Scheuing <kyle@kylescheuing.com>"]
 
 [workspace.lints.clippy]
 use_self = "warn"
@@ -91,7 +91,7 @@ tempfile = "3"
 bluer = "0.17"
 hex = "0.4"
 async-trait = "0.1"
-libcosmic = { git = "https://github.com/pop-os/libcosmic.git" }
+libcosmic = { git = "https://github.com/pop-os/libcosmic.git", rev = "009fb9d4138f25615122c4ccc42d025472da9cdd" }
 rusqlite = "0.43"
 syn = "3"
 quote = "1"
@@ -126,4 +126,4 @@ accesskit_macos = { git = "https://github.com/Oppzippy/accesskit.git", branch = 
 accesskit_winit = { git = "https://github.com/Oppzippy/accesskit.git", branch = "iced-0.14" }
 
 [patch.'https://github.com/pop-os/softbuffer']
-softbuffer = { git = "https://github.com/Oppzippy/softbuffer.git" }
+softbuffer = { git = "https://github.com/Oppzippy/softbuffer.git", rev = "1e63df02da3d47eaf82292d2c62414c1954e6aba" }

@@ -674,22 +674,30 @@ impl DeviceSettingsModel {
                 read_only,
                 value,
             } => {
+                // TODO reuse EqualizerLine so that the canvas cache is in effect
+                let curve_preview = widget::container(
+                    widget::canvas(equalizer_line::EqualizerLine::from_setting(
+                        setting,
+                        value.to_vec(),
+                    ))
+                    .width(Length::Fill)
+                    .height(Length::Fixed(130.0)),
+                )
+                .padding(12)
+                .width(Length::Fill)
+                .class(cosmic::style::Container::Card);
+
                 if !read_only {
-                    controls::horizontal_equalizer(setting, value, move |index, value| {
-                        Message::SetEqualizerBand(setting_id, index, value)
-                    })
-                    .into()
-                } else {
-                    // TODO reuse EqualizerLine so that the canvas cache is in effect
-                    Element::from(
-                        widget::canvas(equalizer_line::EqualizerLine::new(
-                            setting.min,
-                            setting.max,
-                            value.to_vec(),
+                    std::iter::once(Element::from(curve_preview))
+                        .chain(controls::horizontal_equalizer(
+                            setting,
+                            value,
+                            move |index, value| Message::SetEqualizerBand(setting_id, index, value),
                         ))
-                        .width(Length::Fill),
-                    )
-                    .into()
+                        .collect::<Vec<_>>()
+                        .into()
+                } else {
+                    vec![Element::from(curve_preview)].into()
                 }
             }
             SettingVariantUiState::Information { translated_value } => controls::information(
@@ -723,22 +731,22 @@ impl DeviceSettingsModel {
                 minutes_after_midnight,
                 hour_text,
                 minute_text,
-            } => controls::time_of_day(
-                translated_name,
-                Some(minutes_after_midnight.is_pm()),
-                hour_text.as_ref().map_or_else(
+            } => controls::time_of_day(controls::TimeOfDayParams {
+                name: translated_name,
+                maybe_is_pm: Some(minutes_after_midnight.is_pm()),
+                hour_text: hour_text.as_ref().map_or_else(
                     || Cow::Owned(minutes_after_midnight.twelve_hour().to_string()),
                     |text| Cow::Borrowed(text.as_str()),
                 ),
-                minute_text.as_ref().map_or_else(
+                minute_text: minute_text.as_ref().map_or_else(
                     || Cow::Owned(format!("{:02}", minutes_after_midnight.minute())),
                     |text| Cow::Borrowed(text.as_str()),
                 ),
-                move |hour| Message::SetTimeTwelveHour(setting_id, hour),
-                move |minute| Message::SetTimeMinute(setting_id, minute),
-                move |is_pm| Message::SetTimePm(setting_id, is_pm),
-                Message::RefreshTimeTwelveHour(setting_id),
-            )
+                on_hour_change: move |hour| Message::SetTimeTwelveHour(setting_id, hour),
+                on_minute_change: move |minute| Message::SetTimeMinute(setting_id, minute),
+                on_pm_change: move |is_pm| Message::SetTimePm(setting_id, is_pm),
+                on_refresh: Message::RefreshTimeTwelveHour(setting_id),
+            })
             .into(),
         }
     }

@@ -90,11 +90,37 @@ pub struct ManualRfcommConnectionBox {
 #[uniffi::export]
 impl ManualRfcommConnectionBox {
     pub fn set(&self, inner: Option<Arc<ManualRfcommConnection>>) {
-        *self.inner.lock().unwrap() = inner;
+        match self.inner.lock() {
+            Ok(mut guard) => *guard = inner,
+            Err(mut poisoned) => {
+                tracing::error!("ManualRfcommConnectionBox mutex poisoned on set; resetting");
+                **poisoned.get_mut() = inner;
+                self.inner.clear_poison();
+            }
+        }
     }
 
     pub fn get(&self) -> Option<Arc<ManualRfcommConnection>> {
-        self.inner.lock().unwrap().take()
+        match self.inner.lock() {
+            Ok(mut guard) => guard.take(),
+            Err(_) => {
+                tracing::error!("ManualRfcommConnectionBox mutex poisoned on get; returning None");
+                None
+            }
+        }
+    }
+}
+
+impl ManualRfcommConnectionBox {
+    #[track_caller]
+    pub(crate) fn take_checked(&self) -> connection::Result<Option<Arc<ManualRfcommConnection>>> {
+        self.inner
+            .lock()
+            .map(|mut guard| guard.take())
+            .map_err(|_| connection::Error::Other {
+                source: "ManualRfcommConnectionBox mutex poisoned".into(),
+                location: Location::caller(),
+            })
     }
 }
 
@@ -138,7 +164,7 @@ impl RfcommBackend for ManualRfcommConnectionBackend {
             })?;
         Ok(Arc::new(WrappedManualRfcommConnection(
             output_box
-                .get()
+                .take_checked()?
                 .ok_or_else(|| connection::Error::DeviceNotFound {
                     source: None,
                     location: Location::caller(),
@@ -158,6 +184,8 @@ pub trait AndroidRfcommConnectionWriter: Send + Sync {
 pub enum ConnectionError {
     #[error("the device connection write queue is full")]
     WriteQueueFullError,
+    #[error("internal lock poisoned")]
+    LockPoisoned,
 }
 pub struct WrappedManualRfcommConnection(Arc<ManualRfcommConnection>);
 
@@ -182,7 +210,16 @@ impl RfcommConnection for WrappedManualRfcommConnection {
 
     fn read_channel(&self) -> mpsc::Receiver<Vec<u8>> {
         let (sender, receiver) = mpsc::channel(50);
-        *self.0.inbound_packets_sender.write().unwrap() = Some(sender);
+        match self.0.inbound_packets_sender.write() {
+            Ok(mut guard) => *guard = Some(sender),
+            Err(mut poisoned) => {
+                tracing::error!(
+                    "inbound_packets_sender RwLock poisoned on read_channel; resetting"
+                );
+                **poisoned.get_mut() = Some(sender);
+                self.0.inbound_packets_sender.clear_poison();
+            }
+        }
 
         receiver
     }
@@ -213,7 +250,16 @@ impl ManualRfcommConnection {
 impl ManualRfcommConnection {
     pub fn add_inbound_packet(&self, inbound_packet: Vec<u8>) -> Result<(), ConnectionError> {
         tracing::info!("got packet {inbound_packet:?}");
-        match &*self.inbound_packets_sender.read().unwrap() {
+        let maybe_sender = match self.inbound_packets_sender.read() {
+            Ok(guard) => guard.clone(),
+            Err(_) => {
+                tracing::error!(
+                    "ManualConnection: inbound_packets_sender RwLock poisoned on add_inbound_packet"
+                );
+                return Err(ConnectionError::LockPoisoned);
+            }
+        };
+        match maybe_sender {
             Some(sender) => sender
                 .blocking_send(inbound_packet)
                 .map_err(|_| ConnectionError::WriteQueueFullError),
@@ -229,5 +275,63 @@ impl ManualRfcommConnection {
     pub fn set_connection_status(&self, connection_status: serializable::ConnectionStatus) {
         self.connection_status_sender
             .send_replace(connection_status.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct DummyWriter;
+    #[async_trait]
+    impl AndroidRfcommConnectionWriter for DummyWriter {
+        async fn write(&self, _data: Vec<u8>) {}
+        fn close_socket(&self) {}
+    }
+
+    #[test]
+    fn poisoned_connection_box_returns_none_instead_of_panicking() {
+        let conn_box = Arc::new(ManualRfcommConnectionBox::default());
+        let conn = Arc::new(ManualRfcommConnection::new(Arc::new(DummyWriter)));
+        conn_box.set(Some(conn));
+
+        let box_clone = conn_box.clone();
+        let _ = std::thread::spawn(move || {
+            let _g = box_clone.inner.lock().unwrap();
+            panic!("intentional poison");
+        })
+        .join();
+
+        assert!(conn_box.inner.is_poisoned());
+        assert!(matches!(
+            conn_box.take_checked(),
+            Err(connection::Error::Other { .. })
+        ));
+        assert!(conn_box.get().is_none());
+    }
+
+    #[test]
+    fn inbound_packet_does_not_hold_rwlock_and_errors_when_poisoned() {
+        let conn = Arc::new(ManualRfcommConnection::new(Arc::new(DummyWriter)));
+        let wrapped = WrappedManualRfcommConnection(conn.clone());
+        let mut rx = wrapped.read_channel();
+
+        // Guard must not be held during send
+        conn.add_inbound_packet(vec![1, 2, 3]).unwrap();
+        assert_eq!(rx.try_recv().unwrap(), vec![1, 2, 3]);
+        drop(conn.inbound_packets_sender.try_write().unwrap());
+
+        // Poison RwLock
+        let conn_clone = conn.clone();
+        let _ = std::thread::spawn(move || {
+            let _g = conn_clone.inbound_packets_sender.write().unwrap();
+            panic!("intentional poison");
+        })
+        .join();
+
+        assert!(matches!(
+            conn.add_inbound_packet(vec![4, 5]),
+            Err(ConnectionError::LockPoisoned)
+        ));
     }
 }

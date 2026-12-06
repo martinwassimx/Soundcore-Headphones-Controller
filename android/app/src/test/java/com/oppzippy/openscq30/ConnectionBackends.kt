@@ -4,11 +4,15 @@ import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
 import androidx.core.app.ActivityCompat
 import com.oppzippy.openscq30.features.soundcoredevice.AndroidRfcommConnectionBackendImpl
+import com.oppzippy.openscq30.lib.bindings.AndroidException
+import com.oppzippy.openscq30.lib.bindings.ManualRfcommConnectionBox
+import com.oppzippy.openscq30.lib.bindings.RfcommServiceSelectionStrategy
 import com.oppzippy.openscq30.test.MainDispatcherRule
 import io.mockk.clearAllMocks
 import io.mockk.every
@@ -16,6 +20,9 @@ import io.mockk.junit4.MockKRule
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.verify
+import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -143,6 +150,93 @@ class ConnectionBackends {
         Assert.assertEquals(expectedReturnSetSize, backend.devices().size)
 
         return maxIndex <= conditions.size
+    }
+
+    @Test
+    fun testConnectThrowsOnErrorAndClosesSocket() = runTest {
+        mockkStatic(Log::class)
+        every { Log.d(any<String>(), any<String>()) } returns 1
+        every { Log.w(any<String>(), any<String>()) } returns 1
+        every { Log.w(any<String>(), any<String>(), any()) } returns 1
+        every { Log.e(any<String>(), any<String>()) } returns 1
+        every { Log.e(any<String>(), any<String>(), any()) } returns 1
+
+        mockkStatic(ActivityCompat::class)
+        every { ActivityCompat.checkSelfPermission(any(), any()) } returns PackageManager.PERMISSION_GRANTED
+
+        val context: Context = mockk()
+        val backend = AndroidRfcommConnectionBackendImpl(context, this)
+        val strategy = RfcommServiceSelectionStrategy.Constant(UUID.randomUUID())
+        val box: ManualRfcommConnectionBox = mockk(relaxed = true)
+
+        // 1. Null BluetoothManager
+        every { context.getSystemService(BluetoothManager::class.java) } returns null
+        Assert.assertThrows(AndroidException.Other::class.java) {
+            kotlinx.coroutines.runBlocking { backend.connect("00:00:00:00:00:00", strategy, box) }
+        }
+
+        // 2. Null adapter
+        val manager: BluetoothManager = mockk()
+        every { context.getSystemService(BluetoothManager::class.java) } returns manager
+        every { manager.adapter } returns null
+        Assert.assertThrows(AndroidException.Other::class.java) {
+            kotlinx.coroutines.runBlocking { backend.connect("00:00:00:00:00:00", strategy, box) }
+        }
+
+        // 3. Bluetooth disabled
+        val adapter: BluetoothAdapter = mockk()
+        every { manager.adapter } returns adapter
+        every { adapter.isEnabled } returns false
+        Assert.assertThrows(AndroidException.Other::class.java) {
+            kotlinx.coroutines.runBlocking { backend.connect("00:00:00:00:00:00", strategy, box) }
+        }
+
+        // 4. Null bondedDevices
+        every { adapter.isEnabled } returns true
+        every { adapter.bondedDevices } returns null
+        Assert.assertThrows(AndroidException.Other::class.java) {
+            kotlinx.coroutines.runBlocking { backend.connect("00:00:00:00:00:00", strategy, box) }
+        }
+
+        // 5. Device not found
+        every { adapter.bondedDevices } returns emptySet()
+        Assert.assertThrows(AndroidException.Other::class.java) {
+            kotlinx.coroutines.runBlocking { backend.connect("00:00:00:00:00:00", strategy, box) }
+        }
+
+        // 6. Missing UUIDs for Dynamic strategy
+        val btDevice: BluetoothDevice = mockk()
+        every { btDevice.address } returns "00:00:00:00:00:00"
+        every { btDevice.uuids } returns null
+        every { adapter.bondedDevices } returns setOf(btDevice)
+        val dynamicStrategy = RfcommServiceSelectionStrategy.Dynamic(mockk(relaxed = true))
+        Assert.assertThrows(AndroidException.Other::class.java) {
+            kotlinx.coroutines.runBlocking { backend.connect("00:00:00:00:00:00", dynamicStrategy, box) }
+        }
+
+        // 7. Socket creation failure
+        every { btDevice.createRfcommSocketToServiceRecord(any()) } throws IOException("create failed")
+        Assert.assertThrows(AndroidException.Other::class.java) {
+            kotlinx.coroutines.runBlocking { backend.connect("00:00:00:00:00:00", strategy, box) }
+        }
+
+        // 8. Socket connect IOException closes socket
+        val socket: BluetoothSocket = mockk(relaxed = true)
+        every { btDevice.createRfcommSocketToServiceRecord(any()) } returns socket
+        every { socket.connect() } throws IOException("connect failed")
+        Assert.assertThrows(AndroidException.Other::class.java) {
+            kotlinx.coroutines.runBlocking { backend.connect("00:00:00:00:00:00", strategy, box) }
+        }
+        verify(exactly = 1) { socket.close() }
+
+        // 9. CancellationException closes socket and rethrows
+        val cancelSocket: BluetoothSocket = mockk(relaxed = true)
+        every { btDevice.createRfcommSocketToServiceRecord(any()) } returns cancelSocket
+        every { cancelSocket.connect() } throws CancellationException("cancelled")
+        Assert.assertThrows(CancellationException::class.java) {
+            kotlinx.coroutines.runBlocking { backend.connect("00:00:00:00:00:00", strategy, box) }
+        }
+        verify(exactly = 1) { cancelSocket.close() }
     }
 }
 

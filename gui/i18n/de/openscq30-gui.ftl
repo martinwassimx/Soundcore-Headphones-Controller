@@ -1,5 +1,5 @@
 language-name = Deutsch
-openscq30 = OpenSCQ30
+openscq30 = Soundcore-Headphones-Controller
 device-selection = Geräteauswahl
 select-device = Wähle Gerät
 connect = Verbinden
@@ -45,3 +45,6 @@ none = Nichts
 settings = Einstellungen
 preferred-language = Bevorzugte Sprache
 default = Voreinstellung
+no-devices-found = Noch keine Geräte gekoppelt
+no-devices-found-hint = Koppeln Sie Ihr Soundcore-Gerät zuerst in den Bluetooth-Systemeinstellungen und fügen Sie es dann hier hinzu — oder testen Sie den Demo-Modus.
+no-bluetooth-devices-found = Keine passenden Bluetooth-Geräte gefunden. Stellen Sie sicher, dass Ihr Gerät eingeschaltet und in den Bluetooth-Systemeinstellungen verbunden ist, oder aktivieren Sie den Demo-Modus.

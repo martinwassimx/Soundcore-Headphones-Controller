@@ -10,3 +10,4 @@
 .vscode
 .cargo
 .DS_Store
+*.pending-snap

@@ -1,5 +1,5 @@
 language-name = Français
-openscq30 = OpenSCQ30
+openscq30 = Soundcore-Headphones-Controller
 device-selection = Sélection de l'appareil
 select-device = Sélectionner un appareil
 connect = Connexion
@@ -54,3 +54,6 @@ am = AM
 pm = PM
 hour = Heure
 minute = Minute
+no-devices-found = Aucun appareil appairé pour le moment
+no-devices-found-hint = Appairez votre appareil Soundcore dans les paramètres Bluetooth du système, puis ajoutez-le ici — ou explorez le mode démo.
+no-bluetooth-devices-found = Aucun appareil Bluetooth correspondant trouvé. Assurez-vous que votre appareil est allumé et connecté dans les paramètres Bluetooth du système, ou activez le mode démo.

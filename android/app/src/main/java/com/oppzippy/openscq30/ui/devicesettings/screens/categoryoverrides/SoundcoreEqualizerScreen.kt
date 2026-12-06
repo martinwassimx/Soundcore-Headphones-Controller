@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -21,6 +22,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -369,6 +371,8 @@ fun Custom(
 ) {
     Column(
         modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 720.dp)
             .verticalScroll(scrollState)
             .padding(horizontal = 16.dp),
     ) {
@@ -384,6 +388,27 @@ fun Custom(
             onRemoveOption = onRemoveCustomProfile,
         )
         Spacer(Modifier.height(16.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+        ) {
+            ReadOnlyEqualizer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(110.dp)
+                    .padding(16.dp),
+                color = MaterialTheme.colorScheme.primary,
+                bands = equalizerSetting.setting.bandHz,
+                values = equalizerSetting.value,
+                minValue = equalizerSetting.setting.min,
+                maxValue = equalizerSetting.setting.max,
+                fractionDigits = equalizerSetting.setting.fractionDigits,
+                drawHorizontalGuide = true,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
         Equalizer(
             bands = equalizerSetting.setting.bandHz,
             values = equalizerSetting.value,
@@ -392,5 +417,6 @@ fun Custom(
             fractionDigits = equalizerSetting.setting.fractionDigits,
             onValueChange = onValueChange,
         )
+        Spacer(Modifier.height(16.dp))
     }
 }

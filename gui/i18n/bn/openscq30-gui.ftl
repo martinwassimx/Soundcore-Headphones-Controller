@@ -1,5 +1,5 @@
 language-name = বাংলা
-openscq30 = OpenSCQ30
+openscq30 = Soundcore-Headphones-Controller
 device-selection = ডিভাইস বাছুন
 connect = কানেক্ট করুন
 connecting-to = { $name } - এ কানেক্ট করা হচ্ছে
@@ -45,3 +45,6 @@ preferred-language = পছন্দের ভাষা
 select-device = ডিভাইস চয়ন করুন
 remove-item = { $name } সরান
 none = নেই
+no-devices-found = এখনো কোনো ডিভাইস পেয়ার করা হয়নি
+no-devices-found-hint = সিস্টেম ব্লুটুথ সেটিংসে আপনার Soundcore ডিভাইস পেয়ার করুন, তারপর এখানে যোগ করুন — অথবা ডেমো মোড ব্যবহার করে দেখুন।
+no-bluetooth-devices-found = কোনো মিল থাকা ব্লুটুথ ডিভাইস পাওয়া যায়নি। নিশ্চিত করুন আপনার ডিভাইস চালু আছে এবং সিস্টেম ব্লুটুথ সেটিংসে সংযুক্ত আছে, অথবা ডেমো মোড চালু করুন।

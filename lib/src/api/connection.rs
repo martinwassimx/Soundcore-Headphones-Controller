@@ -34,6 +34,16 @@ pub enum Error {
 }
 pub type Result<T> = std::result::Result<T, Error>;
 
+impl From<tokio::task::JoinError> for Error {
+    #[track_caller]
+    fn from(err: tokio::task::JoinError) -> Self {
+        Self::Other {
+            source: Box::new(err),
+            location: Location::caller(),
+        }
+    }
+}
+
 #[async_trait]
 pub trait RfcommBackend {
     /// List all devices that are currently connected to the bluetooth adapter. On platforms where this isn't practical,
@@ -45,7 +55,9 @@ pub trait RfcommBackend {
     /// The RFCOMM UUID to connect to may depend on what is available, so a `select_uuid` function should be passed that
     /// picks the uuid to connect to from the list of what is available.
     ///
-    /// This method is cancel safe. Implementers should make sure that is the case.
+    /// This method is cancel safe. Implementers should make sure that is the case. Note that
+    /// backends using `tokio::task::spawn_blocking` cannot abort an in-flight OS call if dropped,
+    /// so any connection produced after cancellation will be dropped and closed immediately.
     async fn connect(
         &self,
         mac_address: MacAddr6,
@@ -131,5 +143,19 @@ pub mod test_stub {
         fn connection_status(&self) -> watch::Receiver<ConnectionStatus> {
             self.connection_status.subscribe()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn join_error_maps_to_connection_other() {
+        let join_err = tokio::task::spawn_blocking(|| panic!("boom"))
+            .await
+            .unwrap_err();
+        let err = Error::from(join_err);
+        assert!(matches!(err, Error::Other { .. }));
     }
 }

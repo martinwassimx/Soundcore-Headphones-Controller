@@ -8,12 +8,14 @@ import android.text.format.DateFormat
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -79,7 +81,12 @@ fun SettingCategoryScreen(
     if (override != null) {
         override.Screen(settings, setSettings)
     } else {
-        FallbackSettingCategoryScreen(settings, setSettings)
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            FallbackSettingCategoryScreen(settings, setSettings)
+        }
     }
 }
 
@@ -92,8 +99,11 @@ private fun FallbackSettingCategoryScreen(
         setSettings(listOf(Pair(settingId, value)))
     }
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 720.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         settings.forEach { (settingId, setting) ->
             val name = translateSettingId(settingId)

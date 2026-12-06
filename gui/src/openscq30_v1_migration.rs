@@ -86,7 +86,7 @@ mod tests {
     use crate::openscq30_v1_migration::migrate_legacy_profile;
 
     #[tokio::test]
-    async fn test_migrate_legacy_profile() {
+    async fn migrate_legacy_profile_works() {
         let config_dir = tempfile::tempdir().unwrap();
         let session = OpenSCQ30Session::new(config_dir.path().join("database.sqlite").to_owned())
             .await

@@ -103,7 +103,7 @@ class AndroidRfcommConnectionBackendImpl(private val context: Context, private v
             ) != PackageManager.PERMISSION_GRANTED
         ) {
             Log.e(TAG, "Missing BLUETOOTH_CONNECT permission")
-            return
+            throw AndroidException.Other("Missing BLUETOOTH_CONNECT permission")
         }
 
         if (Build.VERSION.SDK_INT in Build.VERSION_CODES.Q..Build.VERSION_CODES.R &&
@@ -113,24 +113,35 @@ class AndroidRfcommConnectionBackendImpl(private val context: Context, private v
             ) != PackageManager.PERMISSION_GRANTED
         ) {
             Log.e(TAG, "Missing ACCESS_FINE_LOCATION permission on Android 10-11")
-            return
+            throw AndroidException.Other("Missing ACCESS_FINE_LOCATION permission on Android 10-11")
         }
 
         val bluetoothManager: BluetoothManager? = context.getSystemService(BluetoothManager::class.java)
         if (bluetoothManager == null) {
             Log.e(TAG, "BluetoothManager is null. Does the system not support bluetooth?")
-            return
+            throw AndroidException.Other("BluetoothManager is null. Does the system not support bluetooth?")
         }
 
-        val bondedDevices: Set<BluetoothDevice>? = bluetoothManager.adapter.bondedDevices
+        val adapter = bluetoothManager.adapter
+        if (adapter == null) {
+            Log.e(TAG, "BluetoothAdapter is null. Bluetooth is unavailable on this device.")
+            throw AndroidException.Other("BluetoothAdapter is null. Bluetooth is unavailable on this device.")
+        }
+
+        if (!adapter.isEnabled) {
+            Log.w(TAG, "Bluetooth adapter is disabled")
+            throw AndroidException.Other("Bluetooth is disabled")
+        }
+
+        val bondedDevices: Set<BluetoothDevice>? = adapter.bondedDevices
         if (bondedDevices == null) {
             Log.e(TAG, "bondedDevices is null, see preceding error message from bluetooth adapter")
-            return
+            throw AndroidException.Other("Failed to read bonded Bluetooth devices")
         }
         val device = bondedDevices.find { it.address == macAddress }
         if (device == null) {
             Log.w(TAG, "device with mac address $macAddress not found")
-            return
+            throw AndroidException.Other("Device with mac address $macAddress not found")
         }
 
         Log.d(TAG, "found device $macAddress")
@@ -141,7 +152,7 @@ class AndroidRfcommConnectionBackendImpl(private val context: Context, private v
                 val uuids = device.uuids?.map { it.uuid }
                 if (uuids == null) {
                     Log.e(TAG, "error getting device service uuids")
-                    return
+                    throw AndroidException.Other("Failed to get device service UUIDs")
                 }
                 Log.d(TAG, "found uuids: $uuids")
                 serviceSelectionStrategy.selectService.select(uuids)
@@ -154,24 +165,29 @@ class AndroidRfcommConnectionBackendImpl(private val context: Context, private v
             device.createRfcommSocketToServiceRecord(uuid)
         } catch (ex: IOException) {
             Log.e(TAG, "error creating rfcomm socket", ex)
-            return
+            throw AndroidException.Other("Error creating RFCOMM socket: ${ex.message ?: "IOException"}")
         }
 
         try {
             withContext(Dispatchers.IO) {
                 socket.connect()
             }
-        } catch (_: CancellationException) {
+        } catch (ex: CancellationException) {
             try {
                 Log.d(TAG, "connection canceled, closing socket")
                 socket.close()
-                return
-            } catch (ex: IOException) {
-                Log.d(TAG, "error closing socket during cancellation", ex)
+            } catch (closeEx: IOException) {
+                Log.d(TAG, "error closing socket during cancellation", closeEx)
             }
+            throw ex
         } catch (ex: IOException) {
             Log.w(TAG, "error connecting to device", ex)
-            throw AndroidException.Other("error connecting to device")
+            try {
+                socket.close()
+            } catch (closeEx: IOException) {
+                Log.d(TAG, "error closing socket after connect failure", closeEx)
+            }
+            throw AndroidException.Other("Error connecting to device: ${ex.message ?: "IOException"}")
         }
 
         var manualRfcommConnection: ManualRfcommConnection? = null

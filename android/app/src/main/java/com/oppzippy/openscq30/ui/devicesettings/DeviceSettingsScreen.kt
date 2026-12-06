@@ -90,7 +90,7 @@ fun DeviceSettingsScreen(
 
         is ConnectionStatus.Connecting -> Loading()
 
-        ConnectionStatus.Disconnected -> Disconnected()
+        ConnectionStatus.Disconnected -> Disconnected(onBack = onBack)
     }
 }
 

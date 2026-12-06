@@ -12,6 +12,7 @@ use crate::{fl, handle_soft_error, utils::coalesce_result};
 
 pub struct DeviceSelectionModel {
     paired_devices: Vec<PairedDevice>,
+    is_loaded: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -35,6 +36,7 @@ impl DeviceSelectionModel {
     pub fn new(session: Arc<OpenSCQ30Session>) -> (Self, Task<Message>) {
         let model = Self {
             paired_devices: Vec::new(),
+            is_loaded: false,
         };
         (model, Self::refresh_paired_devices(session))
     }
@@ -52,20 +54,50 @@ impl DeviceSelectionModel {
     }
 
     pub fn view(&self) -> Element<'_, Message> {
-        widget::scrollable(
-            widget::column(
-                iter::once(
-                    widget::row![
-                        widget::text::title2(fl!("select-device")).width(Length::Fill),
-                        widget::button::standard(fl!("add-device")).on_press(Message::AddDevice),
+        let header = widget::row![
+            widget::text::title2(fl!("select-device")).width(Length::Fill),
+            widget::button::standard(fl!("add-device"))
+                .leading_icon(widget::icon::from_name("list-add-symbolic"))
+                .on_press(Message::AddDevice),
+        ]
+        .align_y(alignment::Vertical::Center);
+
+        let content: Element<'_, Message> = if self.is_loaded && self.paired_devices.is_empty() {
+            widget::column![
+                header,
+                widget::container(
+                    widget::column![
+                        widget::icon::from_name("audio-headphones-symbolic").size(48),
+                        widget::text::title3(fl!("no-devices-found")),
+                        widget::text::body(fl!("no-devices-found-hint")),
+                        widget::button::suggested(fl!("add-device"))
+                            .leading_icon(widget::icon::from_name("list-add-symbolic"))
+                            .on_press(Message::AddDevice),
                     ]
-                    .align_y(alignment::Vertical::Center)
-                    .into(),
+                    .spacing(12)
+                    .align_x(alignment::Horizontal::Center),
                 )
-                .chain(self.items()),
-            )
-            .padding([0, 10])
-            .spacing(10),
+                .padding(24)
+                .width(Length::Fill)
+                .class(cosmic::style::Container::Card)
+                .apply(widget::container)
+                .padding([24, 0]),
+            ]
+            .spacing(16)
+            .max_width(720)
+            .into()
+        } else {
+            widget::column(iter::once(header.into()).chain(self.items()))
+                .spacing(12)
+                .max_width(720)
+                .into()
+        };
+
+        widget::scrollable(
+            widget::container(content)
+                .padding([16, 20])
+                .width(Length::Fill)
+                .center_x(Length::Fill),
         )
         .width(Length::Fill)
         .height(Length::Fill)
@@ -78,29 +110,30 @@ impl DeviceSelectionModel {
             .enumerate()
             .map(move |(index, device)| {
                 widget::row![
+                    widget::icon::from_name("audio-headphones-symbolic").size(28),
                     widget::column![
                         widget::text::heading(device.model.translate()),
-                        widget::text::body(device.model.to_string()),
-                        widget::text::body(device.mac_address.to_string()),
+                        widget::text::caption(format!("{} • {}", device.model, device.mac_address)),
                     ]
                     .push_maybe(
                         device
                             .is_demo
                             .then(|| fl!("demo-mode").to_uppercase())
-                            .map(widget::text::body),
+                            .map(widget::text::caption),
                     )
+                    .spacing(2)
                     .width(Length::Fill),
                     widget::button::destructive(fl!("remove"))
                         .on_press(Message::RemoveDevice(index)),
-                    widget::space().width(Length::Fixed(6f32)),
                     widget::button::suggested(fl!("connect"))
                         .on_press(Message::ConnectToDevice(index)),
                 ]
+                .spacing(12)
                 .align_y(alignment::Vertical::Center)
                 .apply(widget::container)
                 .width(Length::Fill)
                 .padding(16)
-                .class(cosmic::style::Container::List)
+                .class(cosmic::style::Container::Card)
                 .into()
             })
     }
@@ -115,7 +148,10 @@ impl DeviceSelectionModel {
                 return Action::RemoveDevice(self.paired_devices[index]);
             }
             Message::AddDevice => return Action::AddDevice,
-            Message::SetPairedDevices(paired_devices) => self.paired_devices = paired_devices,
+            Message::SetPairedDevices(paired_devices) => {
+                self.paired_devices = paired_devices;
+                self.is_loaded = true;
+            }
             Message::Warning(message) => return Action::Warning(message),
         }
         Action::None

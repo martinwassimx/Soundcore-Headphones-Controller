@@ -3,8 +3,15 @@ name: test windows
 on:
   push:
     paths: &push_paths
+      - Cargo.toml
       - Cargo.lock
       - lib/**
+      - lib-has/**
+      - lib-macros/**
+      - i18n/**
+      - i18n-macros/**
+      - cli/**
+      - gui/**
       - .github/workflows/test-windows.yml
   pull_request:
     paths: *push_paths
@@ -13,8 +20,6 @@ permissions:
   contents: read
 
 jobs:
-  # Only lib is tested on windows since building the gui/cli would take
-  # a lot longer, and they don't contain any platform specific code
   test-rust:
     runs-on: windows-2025
     steps:
@@ -29,3 +34,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Run lib tests
         run: just lib/ test
+      - name: Run cli tests
+        run: just cli/ test
+      - name: Run gui tests
+        run: just gui/ test

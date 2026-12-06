@@ -92,12 +92,14 @@ private fun DeviceSelectionContent(
         },
     ) {
         composable<Screen.Connect> {
-            val activity = LocalActivity.current!!
+            val activity = LocalActivity.current
 
             DeviceListingScreen(
                 devices = viewModel.pairedDevices.collectAsState().value,
                 onDeviceClick = { onDeviceSelected(it) },
-                onUnpair = { viewModel.unpair(activity, it) },
+                onUnpair = { device ->
+                    activity?.let { viewModel.unpair(it, device) }
+                },
                 onAddDeviceClick = { navController.navigate(Screen.SelectModelForPairing) },
                 onRefreshClick = { viewModel.refreshPairedDevices() },
                 onSettingsClick = { navController.navigate(Screen.Settings) },
@@ -107,7 +109,7 @@ private fun DeviceSelectionContent(
 
         composable<Screen.SelectDeviceForPairing> { backStackEntry ->
             val screen = backStackEntry.toRoute<Screen.SelectDeviceForPairing>()
-            val activity = LocalActivity.current!!
+            val activity = LocalActivity.current
 
             var isDemoMode by remember { mutableStateOf(false) }
             val devices = remember { mutableStateOf<List<ConnectionDescriptor>?>(null) }
@@ -122,17 +124,19 @@ private fun DeviceSelectionContent(
                 devices = devicesValue,
                 onDemoModeChange = { isDemoMode = it },
                 onDescriptorSelected = {
-                    viewModel.pair(
-                        activity = activity,
-                        pairedDevice = PairedDevice(
-                            macAddress = it.macAddress,
-                            model = screen.model,
-                            isDemo = isDemoMode,
-                        ),
-                        onPaired = {
-                            navController.popBackStack<Screen.Connect>(false)
-                        },
-                    )
+                    activity?.let { currentActivity ->
+                        viewModel.pair(
+                            activity = currentActivity,
+                            pairedDevice = PairedDevice(
+                                macAddress = it.macAddress,
+                                model = screen.model,
+                                isDemo = isDemoMode,
+                            ),
+                            onPaired = {
+                                navController.popBackStack<Screen.Connect>(false)
+                            },
+                        )
+                    }
                 },
                 onBackClick = { navController.popBackStack() },
             )

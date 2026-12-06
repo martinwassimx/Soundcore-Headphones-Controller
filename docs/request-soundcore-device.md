@@ -1,6 +1,6 @@
 # Requesting support for a new Soundcore device
 
-OpenSCQ30 includes a feature to gather the information I need to add support for a new device. See the instructions for your platform, and include that information when you open an issue.
+Soundcore-Headphones-Controller includes a feature to gather the information needed to add support for a new device. See the instructions for your platform, and include that information when you open an issue.
 
 ## GUI
 

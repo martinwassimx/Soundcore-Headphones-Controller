@@ -1,5 +1,5 @@
 language-name = Русский
-openscq30 = OpenSCQ30
+openscq30 = Soundcore-Headphones-Controller
 device-selection = Выбор устройства
 select-device = Выберите устройство
 connect = Подключить
@@ -50,3 +50,6 @@ am = До полудня
 pm = После полудня
 hour = Час
 minute = Минута
+no-devices-found = Пока нет сопряжённых устройств
+no-devices-found-hint = Выполните сопряжение устройства Soundcore в настройках Bluetooth системы, а затем добавьте его здесь — или попробуйте демо-режим.
+no-bluetooth-devices-found = Подходящие устройства Bluetooth не найдены. Убедитесь, что устройство включено и подключено в настройках Bluetooth системы, или включите демо-режим.

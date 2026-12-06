@@ -10,7 +10,7 @@
 
 ## What data is collected
 
-If you would rather not make any of the information listed below publicly available, feel free to email the logs to [kyle@kylescheuing.com](mailto:kyle@kylescheuing.com)
+If you would rather not make any of the information listed below publicly available, redact personal identifiers (such as MAC addresses and device names) before attaching logs to an issue at [GitHub Issues](https://github.com/martinwassimx/Soundcore-Headphones-Controller/issues).
 
 ### General
 
