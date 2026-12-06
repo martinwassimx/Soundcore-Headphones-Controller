@@ -45,3 +45,36 @@ pub fn migrate(
     }
     tx.commit()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrate_is_idempotent_and_sets_user_version() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn, MIGRATIONS).unwrap();
+        migrate(&mut conn, MIGRATIONS).unwrap();
+
+        let version: u32 = conn
+            .query_row("SELECT user_version FROM pragma_user_version", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(version as usize, MIGRATIONS.len());
+    }
+
+    #[test]
+    fn migrate_rolls_back_on_invalid_sql() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        let bad_migrations = [Migration::Sql("CREATE TABLE ok(id INT); INVALID SQL;")];
+        assert!(migrate(&mut conn, &bad_migrations).is_err());
+
+        let version: u32 = conn
+            .query_row("SELECT user_version FROM pragma_user_version", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(version, 0);
+    }
+}

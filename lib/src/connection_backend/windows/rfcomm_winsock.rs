@@ -147,7 +147,7 @@ impl RfcommConnection for WinsockRfcommConnection {
     fn read_channel(&self) -> mpsc::Receiver<Vec<u8>> {
         self.read_channel
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take()
             .expect("read_channel may only be called once per WinsockRfcommConnection")
     }

@@ -9,6 +9,7 @@ VersionInfoVersion={#AppVersion}
 AppCopyright=(C) Kyle Scheuing; Maintained by Martin
 AppPublisher=Martin
 AppPublisherURL=https://github.com/martinwassimx/Soundcore-Headphones-Controller
+LicenseFile=..\..\LICENSE.txt
 OutputBaseFilename=openscq30-gui-installer
 WizardStyle=modern
 DefaultDirName={autopf}\{#AppName}
