@@ -242,10 +242,10 @@ impl WindowsRfcommConnection {
         device: AgileReference<BluetoothDevice>,
         socket: AgileReference<StreamSocket>,
     ) -> connection::Result<Self> {
-        let read_channel = Self::spawn_read_channel(&socket.resolve()?)?;
-
         let (connection_status_sender, connection_status_receiver) =
             watch::channel(connection::ConnectionStatus::Connected);
+        let read_channel =
+            Self::spawn_read_channel(&socket.resolve()?, connection_status_sender.clone())?;
         let connection_status_changed_token =
             device
                 .resolve()?
@@ -273,15 +273,18 @@ impl WindowsRfcommConnection {
         })
     }
 
-    fn spawn_read_channel(socket: &StreamSocket) -> connection::Result<mpsc::Receiver<Vec<u8>>> {
+    fn spawn_read_channel(
+        socket: &StreamSocket,
+        connection_status_sender: watch::Sender<connection::ConnectionStatus>,
+    ) -> connection::Result<mpsc::Receiver<Vec<u8>>> {
         let (sender, receiver) = mpsc::channel(100);
         let stream = AgileReference::new(&socket.InputStream()?)?;
 
-        thread::spawn(|| {
+        thread::spawn(move || {
             let span = debug_span!("WindowsRfcommConnection::read_channel");
             let _span_guard = span.enter();
 
-            let result = (move || -> windows::core::Result<()> {
+            let result = (|| -> windows::core::Result<()> {
                 let buffer = Buffer::Create(1000)?;
                 let stream = stream.resolve()?;
                 loop {
@@ -290,13 +293,16 @@ impl WindowsRfcommConnection {
                         .ReadAsync(&buffer, 1000, InputStreamOptions::Partial)?
                         .join()?;
 
-                    let mut packet = vec![0; buffer.Length()? as usize];
+                    let length = buffer.Length()? as usize;
+                    if length == 0 {
+                        debug!("read returned 0 bytes, stream closed");
+                        break;
+                    }
+                    let mut packet = vec![0; length];
                     let reader = DataReader::FromBuffer(&buffer)?;
                     reader.ReadBytes(&mut packet)?;
                     trace!("received packet: {packet:?}");
-                    if !packet.is_empty()
-                        && let Err(err) = sender.blocking_send(packet)
-                    {
+                    if let Err(err) = sender.blocking_send(packet) {
                         debug!("packet failed to send: {err:?}");
                         debug!("receiver is closed, aborting");
                         break;
@@ -308,6 +314,7 @@ impl WindowsRfcommConnection {
                 Ok(()) => debug!("aborted"),
                 Err(err) => debug!("error receiving packet: {err:?}"),
             }
+            connection_status_sender.send_replace(connection::ConnectionStatus::Disconnected);
         });
 
         Ok(receiver)
@@ -338,7 +345,7 @@ impl RfcommConnection for WindowsRfcommConnection {
     fn read_channel(&self) -> mpsc::Receiver<Vec<u8>> {
         self.read_channel
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take()
             .expect("read_channel may only be called once per WindowsRfcommConnection")
     }
