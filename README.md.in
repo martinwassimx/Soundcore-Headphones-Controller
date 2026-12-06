@@ -6,10 +6,7 @@ Soundcore-Headphones-Controller is free software (GPL-3.0-or-later, originally f
 
 ### Supported Platforms
 
-[x] Windows - Ready  
-[x] Linux - Ready  
-[x] Android - Ready  
-[ ] MacOS - Beta
+[x] Windows - Supported (Desktop GUI & CLI)
 
 ### Supported Devices
 
@@ -37,16 +34,9 @@ See [docs/development.md](docs/development.md) and [docs/architecture.md](docs/a
 
 [desktop-demo.webm](https://github.com/user-attachments/assets/3df615f5-2e5d-44e8-9604-f5175c11ea5b)
 
-### Android
-
-[android-demo.webm](https://github.com/user-attachments/assets/bf48a9f3-db73-4f26-b1e7-edac5f3fba32)
-
 ## Building
 
 - Windows: [docs/build-windows.md](docs/build-windows.md)
-- MacOS: [docs/build-macos.md](docs/build-macos.md)
-- Linux: [docs/build-linux.md](docs/build-linux.md)
-- Android: [docs/build-android.md](docs/build-android.md)
 
 ## Running Tests
 

@@ -9,10 +9,10 @@ assignees: ""
 <!-- Feel free to remove any irrelevant sections -->
 
 **Operating System**
-Windows/Linux/Android
+Windows 11 / Windows 10
 
 **Version**
-Version and installation method, for example: vX.X.X from flathub
+Version and installation method, for example: v2.13.0 installer or source build
 
 **Soundcore Device**
 Device model name if the bug relates to a specific device

@@ -1,6 +1,6 @@
 # Soundcore-Headphones-Controller Architecture
 
-Soundcore-Headphones-Controller (originally forked from OpenSCQ30) is structured around a shared, UI-agnostic Rust core library (`openscq30-lib`) consumed by three frontends: Desktop GUI (`openscq30-gui`), CLI (`openscq30-cli`), and Android (`openscq30-android` via UniFFI).
+Soundcore-Headphones-Controller (originally forked from OpenSCQ30) is a Windows desktop application structured around a shared, UI-agnostic Rust core library (`openscq30-lib`) consumed by two Windows frontends: Desktop GUI (`openscq30-gui`) and CLI (`openscq30-cli`).
 
 ## Workspace Crates
 
@@ -12,8 +12,6 @@ Soundcore-Headphones-Controller (originally forked from OpenSCQ30) is structured
 | `i18n` / `i18n-macros` | `Translate` trait and `#[derive(Translate)]` macro using Fluent (`i18n-embed`) |
 | `cli` (`openscq30-cli`) | `clap`-based CLI with table/JSON output and shell completions |
 | `gui` (`openscq30-gui`) | Desktop GUI built on `libcosmic` (Iced) |
-| `android` (`openscq30-android`) | `cdylib` exposing `openscq30-lib` to Kotlin via `uniffi` |
-| `uniffi-bindgen` | Generates Kotlin UniFFI bindings from `openscq30-android` |
 
 ## Core Abstractions (`lib/src/api/`)
 
@@ -24,5 +22,5 @@ Soundcore-Headphones-Controller (originally forked from OpenSCQ30) is structured
 ## Soundcore Protocol & Backends (`lib/src/`)
 
 - **Protocol (`devices/soundcore/common/`)**: `PacketIOController` frames and parses RFCOMM packets with `nom`, matches request/response commands via `MultiQueue`, and forwards unsolicited device notifications. Devices are composed declaratively using `soundcore_device!` and reusable feature modules in `common/modules/`, which also generate `DemoConnectionRegistry` support.
-- **RFCOMM Backends (`connection_backend/`)**: Abstracted behind `RfcommBackend` and `RfcommConnection` (`bluer` on Linux, WinRT + WinSock fallback on Windows, `objc2-io-bluetooth` on macOS, Kotlin callbacks via UniFFI on Android, and `MockRfcommBackend` for tests).
+- **RFCOMM Backends (`connection_backend/`)**: Abstracted behind `RfcommBackend` and `RfcommConnection` (Windows WinRT + WinSock fallback in `windows/`, `NoneConnectionBackends` fallback, and `MockRfcommBackend` for tests).
 - **Persistence (`storage/`)**: `OpenSCQ30Database` runs `rusqlite` on a dedicated background thread behind `mpsc`/`oneshot` channels (`paired_device`, `quick_preset`, `equalizer_profile`).

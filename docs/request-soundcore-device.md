@@ -6,10 +6,6 @@ Soundcore-Headphones-Controller includes a feature to gather the information nee
 
 Click Add Device, then select Soundcore Development Information, and then select the device that you're requesting support for. Connect to it, and then use the copy button for State Update Packet.
 
-## Android
-
-Click the add device button, then select Soundcore Development Information, and then select the device that you're requesting support for. Accept the permission request, and connect to it. In the Device Information category, use the copy button next to State Update Packet.
-
 ## CLI
 
 ```bash
