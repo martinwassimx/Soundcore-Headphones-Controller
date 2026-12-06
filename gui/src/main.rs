@@ -41,10 +41,10 @@ fn main() -> anyhow::Result<()> {
     }
 
     let config_dir = dirs::config_dir()
-        .expect("failed to find config dir")
+        .ok_or_else(|| anyhow::anyhow!("failed to find config dir"))?
         .join("openscq30");
 
-    let config = config::Config::new(config_dir.join("openscq30-gui-config.toml")).unwrap();
+    let config = config::Config::load_or_default(config_dir.join("openscq30-gui-config.toml"));
 
     let requested_languages = {
         let mut requested_languages = i18n_embed::DesktopLanguageRequester::requested_languages();

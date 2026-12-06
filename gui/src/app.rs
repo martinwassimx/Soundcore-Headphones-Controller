@@ -600,15 +600,7 @@ impl Application for AppModel {
                         .map(ToString::to_string);
                 });
 
-                return Task::future(async move {
-                    if let Err(err) = result_receiver.await.unwrap() {
-                        tracing::error!("error writing to config file: {err:?}");
-                        Message::Warning(err.to_string())
-                    } else {
-                        Message::None
-                    }
-                })
-                .map(Into::into);
+                return Task::future(handle_config_save_result(result_receiver)).map(Into::into);
             }
             Message::SetTheme(theme_index) => {
                 let result_receiver = self.config.modify(|inner| {
@@ -617,19 +609,27 @@ impl Application for AppModel {
 
                 return Task::batch([
                     self.apply_theme(),
-                    Task::future(async move {
-                        if let Err(err) = result_receiver.await.unwrap() {
-                            tracing::error!("error writing to config file: {err:?}");
-                            Message::Warning(err.to_string())
-                        } else {
-                            Message::None
-                        }
-                    })
-                    .map(Into::into),
+                    Task::future(handle_config_save_result(result_receiver)).map(Into::into),
                 ]);
             }
         }
         Task::none()
+    }
+}
+
+async fn handle_config_save_result(
+    result_receiver: tokio::sync::oneshot::Receiver<anyhow::Result<()>>,
+) -> Message {
+    match result_receiver.await {
+        Ok(Ok(())) => Message::None,
+        Ok(Err(err)) => {
+            tracing::error!("error writing to config file: {err:?}");
+            Message::Warning(err.to_string())
+        }
+        Err(err) => {
+            tracing::error!("config save channel closed unexpectedly: {err:?}");
+            Message::Warning(err.to_string())
+        }
     }
 }
 

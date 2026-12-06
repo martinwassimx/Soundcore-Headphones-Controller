@@ -55,6 +55,24 @@ impl Config {
         })
     }
 
+    /// Loads configuration from `path`, falling back to defaults if the file is corrupted or unreadable.
+    pub fn load_or_default(path: PathBuf) -> Self {
+        match Self::new(path.clone()) {
+            Ok(config) => config,
+            Err(err) => {
+                tracing::error!(
+                    "failed to load config from {}, using defaults: {err:?}",
+                    path.display()
+                );
+                Self {
+                    path,
+                    inner: ConfigInner::default(),
+                    write_lock: Arc::new(Mutex::new(())),
+                }
+            }
+        }
+    }
+
     pub fn get(&self) -> &ConfigInner {
         &self.inner
     }
@@ -84,12 +102,23 @@ impl Config {
         let path = self.path.clone();
         let write_lock = self.write_lock.clone();
         thread::spawn(move || {
-            // TODO ensure writes occur in the correct order
-            let _lock = write_lock.lock().unwrap();
-            tracing::debug!("saving config file: {output:?}");
-            // TODO atomic write
-            let result = fs::write(path, output);
-            _ = sender.send(result.context("writing to config file"));
+            let _lock = write_lock
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            tracing::debug!("saving config file to {}", path.display());
+            let result = (|| -> anyhow::Result<()> {
+                if let Some(parent) = path.parent() {
+                    fs::create_dir_all(parent).context("creating config directory")?;
+                }
+                let tmp_path = path.with_extension("toml.tmp");
+                fs::write(&tmp_path, &output).context("writing temporary config file")?;
+                if let Err(err) = fs::rename(&tmp_path, &path) {
+                    let _ = fs::remove_file(&tmp_path);
+                    return Err(anyhow::Error::from(err).context("replacing config file"));
+                }
+                Ok(())
+            })();
+            _ = sender.send(result);
         });
         receiver
     }
