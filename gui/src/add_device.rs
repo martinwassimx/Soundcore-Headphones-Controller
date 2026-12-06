@@ -13,7 +13,7 @@ use openscq30_lib::{
 use strum::IntoEnumIterator;
 use tracing::error;
 
-use crate::fl;
+use crate::{fl, product_catalog, theme};
 
 pub struct AddDeviceModel {
     stage: Stage,
@@ -87,102 +87,169 @@ impl AddDeviceModel {
 
     fn device_model_selection(ui_model: &ModelSelectionModel) -> Element<'_, Message> {
         let search_query_lowercase = ui_model.search_query.to_lowercase();
+        let filtered_models: Vec<DeviceModel> = DeviceModel::iter()
+            .zip(&ui_model.device_models_lowercase)
+            .zip(&ui_model.device_models_localized_lowercase)
+            .map(|tuple| (tuple.0.0, tuple.0.1, tuple.1))
+            .filter_map(|(device_model, model_name, localized_name)| {
+                let maybe_index = localized_name.find(&search_query_lowercase);
+                // Only search by model name if the search query is long enough to prevent including,
+                // for example, all a30* devices when someone searches "30" to find "Soundcore Q30"
+                if maybe_index.is_some()
+                    || (search_query_lowercase.len() >= 4
+                        && model_name.contains(&search_query_lowercase))
+                {
+                    Some((device_model, maybe_index.unwrap_or(usize::MAX)))
+                } else {
+                    None
+                }
+            })
+            .sorted_by(|(_, left), (_, right)| left.cmp(right))
+            .map(|(device_model, _)| device_model)
+            .collect();
 
-        widget::column![
+        widget::responsive(move |size| {
+            let columns = if size.width >= 960.0 {
+                3
+            } else if size.width >= 600.0 {
+                2
+            } else {
+                1
+            };
+
+            let rows = filtered_models
+                .chunks(columns)
+                .map(|chunk| {
+                    let mut row = widget::row::with_capacity(columns)
+                        .spacing(12)
+                        .width(Length::Fill);
+                    for &device_model in chunk {
+                        let info = product_catalog::product_info(device_model);
+                        let card = widget::button::custom(
+                            widget::row![
+                                widget::icon::icon(info.category.icon()).size(48),
+                                widget::column![
+                                    widget::text::heading(device_model.translate()),
+                                    widget::row![
+                                        widget::container(widget::text::caption(info.model_code))
+                                            .padding([2, 8])
+                                            .class(theme::status_pill(true)),
+                                        widget::text::caption(info.category.label()),
+                                    ]
+                                    .spacing(6)
+                                    .align_y(alignment::Vertical::Center),
+                                    widget::text::caption(info.summary),
+                                ]
+                                .spacing(4)
+                                .width(Length::Fill),
+                            ]
+                            .spacing(12)
+                            .align_y(alignment::Vertical::Center),
+                        )
+                        .class(theme::product_card_button())
+                        .padding([14, 16])
+                        .width(Length::Fill)
+                        .on_press(Message::SelectModel(device_model, false));
+                        row = row.push(card);
+                    }
+                    for _ in chunk.len()..columns {
+                        row = row.push(widget::space::horizontal().width(Length::Fill));
+                    }
+                    row.into()
+                })
+                .collect::<Vec<Element<'_, Message>>>();
+
             widget::column![
-                widget::text::title2(fl!("select-device-model")),
-                widget::search_input(fl!("device-model"), &ui_model.search_query)
-                    .id(ui_model.search_widget_id.clone())
-                    .on_input(Message::SetDeviceModelSearchQuery),
+                widget::container(
+                    widget::column![
+                        widget::text::title2(fl!("select-device-model")),
+                        widget::search_input(fl!("device-model"), &ui_model.search_query)
+                            .id(ui_model.search_widget_id.clone())
+                            .on_input(Message::SetDeviceModelSearchQuery),
+                    ]
+                    .spacing(10),
+                )
+                .padding([16, 20])
+                .width(Length::Fill)
+                .class(theme::hero_banner()),
+                widget::scrollable(widget::column(rows).spacing(12).width(Length::Fill))
+                    .width(Length::Fill)
+                    .height(Length::Fill),
             ]
-            .spacing(10)
-            .padding([12, 16]),
-            widget::scrollable(widget::column(
-                DeviceModel::iter()
-                    .zip(&ui_model.device_models_lowercase)
-                    .zip(&ui_model.device_models_localized_lowercase)
-                    .map(|tuple| (tuple.0.0, tuple.0.1, tuple.1))
-                    .filter_map(|(device_model, model_name, localized_name)| {
-                        let maybe_index = localized_name.find(&search_query_lowercase);
-                        // Only search by model name if the search query is long enough to prevent including,
-                        // for example, all a30* devices when someone searches "30" to find "Soundcore Q30"
-                        if maybe_index.is_some()
-                            || (search_query_lowercase.len() >= 4
-                                && model_name.contains(&search_query_lowercase))
-                        {
-                            // put model_name matches after localized_name matches. we use a stable sort,
-                            // so giving them all usize::MAX won't affect the ordering
-                            Some((device_model, maybe_index.unwrap_or(usize::MAX)))
-                        } else {
-                            None
-                        }
-                    })
-                    .sorted_by(|(_, left), (_, right)| left.cmp(right))
-                    .map(|(device_model, _)| {
-                        // custom button with ButtonClass::Text because button::text ignores width(Length::Fill)
-                        widget::button::custom(widget::text(device_model.translate()))
-                            .class(widget::button::ButtonClass::Text)
-                            .width(Length::Fill)
-                            .on_press(Message::SelectModel(device_model, false))
-                            .into()
-                    }),
-            ),)
-        ]
-        .spacing(8)
+            .spacing(14)
+            .padding([16, 20])
+            .into()
+        })
         .into()
     }
 
     fn select_device(ui_model: &SelectDeviceModel) -> Element<'_, Message> {
         widget::responsive(|size| {
             widget::column![
-                widget::column![
-                    widget::text::title2(fl!(
-                        "select-your",
-                        name = ui_model.device_model.translate()
-                    )),
-                    {
-                        let search_input =
-                            widget::search_input(fl!("device-name"), &ui_model.search_query)
-                                .id(ui_model.search_widget_id.clone())
-                                .on_input(Message::SetDeviceNameSearchQuery);
-                        let demo_toggle = widget::toggler(ui_model.is_demo_mode)
-                            .label(fl!("demo-mode"))
-                            .spacing(4)
-                            .on_toggle(|enabled| {
-                                Message::SelectModel(ui_model.device_model, enabled)
-                            });
-                        let refresh = widget::button::standard(fl!("refresh"))
-                            .leading_icon(widget::icon::from_name("view-refresh-symbolic"))
-                            .on_press(Message::SelectModel(
-                                ui_model.device_model,
-                                ui_model.is_demo_mode,
-                            ));
-                        if size.width < 450f32 {
-                            Element::from(
-                                widget::column![
-                                    search_input,
-                                    widget::row![
-                                        demo_toggle.apply(widget::container).width(Length::Fill),
-                                        refresh
-                                            .apply(widget::container)
-                                            .width(Length::Fill)
-                                            .align_x(alignment::Horizontal::Right),
-                                    ]
-                                    .spacing(8)
-                                    .align_y(alignment::Vertical::Center),
-                                ]
-                                .spacing(8),
+                widget::container(
+                    widget::column![
+                        widget::row![
+                            widget::icon::icon(
+                                product_catalog::product_info(ui_model.device_model)
+                                    .category
+                                    .icon()
                             )
-                        } else {
-                            widget::row![search_input, demo_toggle, refresh]
-                                .align_y(alignment::Vertical::Center)
-                                .spacing(8)
-                                .into()
+                            .size(40),
+                            widget::text::title2(fl!(
+                                "select-your",
+                                name = ui_model.device_model.translate()
+                            )),
+                        ]
+                        .spacing(12)
+                        .align_y(alignment::Vertical::Center),
+                        {
+                            let search_input =
+                                widget::search_input(fl!("device-name"), &ui_model.search_query)
+                                    .id(ui_model.search_widget_id.clone())
+                                    .on_input(Message::SetDeviceNameSearchQuery);
+                            let demo_toggle = widget::toggler(ui_model.is_demo_mode)
+                                .label(fl!("demo-mode"))
+                                .spacing(4)
+                                .on_toggle(|enabled| {
+                                    Message::SelectModel(ui_model.device_model, enabled)
+                                });
+                            let refresh = widget::button::standard(fl!("refresh"))
+                                .leading_icon(widget::icon::from_name("view-refresh-symbolic"))
+                                .on_press(Message::SelectModel(
+                                    ui_model.device_model,
+                                    ui_model.is_demo_mode,
+                                ));
+                            if size.width < 450f32 {
+                                Element::from(
+                                    widget::column![
+                                        search_input,
+                                        widget::row![
+                                            demo_toggle
+                                                .apply(widget::container)
+                                                .width(Length::Fill),
+                                            refresh
+                                                .apply(widget::container)
+                                                .width(Length::Fill)
+                                                .align_x(alignment::Horizontal::Right),
+                                        ]
+                                        .spacing(8)
+                                        .align_y(alignment::Vertical::Center),
+                                    ]
+                                    .spacing(8),
+                                )
+                            } else {
+                                widget::row![search_input, demo_toggle, refresh]
+                                    .align_y(alignment::Vertical::Center)
+                                    .spacing(8)
+                                    .into()
+                            }
                         }
-                    }
-                ]
-                .spacing(10)
-                .padding([12, 16]),
+                    ]
+                    .spacing(12),
+                )
+                .padding([16, 20])
+                .width(Length::Fill)
+                .class(theme::hero_banner()),
                 if let Some(devices) = &ui_model.devices {
                     let filtered: Vec<_> = devices
                         .iter()
@@ -198,34 +265,39 @@ impl AddDeviceModel {
                         widget::container(widget::text::body(fl!("no-bluetooth-devices-found")))
                             .padding(24)
                             .width(Length::Fill)
-                            .center_x(Length::Fill)
+                            .class(theme::glass_card())
                             .into()
                     } else {
-                        widget::scrollable(widget::column(filtered.into_iter().map(
-                            |(index, device)| {
+                        widget::scrollable(
+                            widget::column(filtered.into_iter().map(|(index, device)| {
                                 widget::button::custom(
                                     widget::row![
-                                        widget::text(&device.name),
-                                        widget::text(device.mac_address.to_string())
-                                            .align_x(alignment::Horizontal::Right)
-                                            .width(Length::Fill),
+                                        widget::text::heading(&device.name).width(Length::Fill),
+                                        widget::container(widget::text::caption(
+                                            device.mac_address.to_string(),
+                                        ))
+                                        .padding([3, 9])
+                                        .class(theme::status_pill(ui_model.is_demo_mode)),
                                     ]
                                     .align_y(alignment::Vertical::Center),
                                 )
                                 .name(&device.name)
-                                .class(widget::button::ButtonClass::Text)
+                                .class(theme::product_card_button())
+                                .padding([12, 16])
                                 .width(Length::Fill)
                                 .on_press(Message::SelectDevice(index, ui_model.is_demo_mode))
                                 .into()
-                            },
-                        )))
+                            }))
+                            .spacing(10),
+                        )
                         .into()
                     }
                 } else {
                     Self::loading()
                 }
             ]
-            .spacing(8)
+            .spacing(14)
+            .padding([16, 20])
             .into()
         })
         .into()

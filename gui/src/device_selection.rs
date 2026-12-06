@@ -8,7 +8,7 @@ use cosmic::{
 use openscq30_i18n::Translate;
 use openscq30_lib::{OpenSCQ30Session, storage::PairedDevice};
 
-use crate::{fl, handle_soft_error, utils::coalesce_result};
+use crate::{fl, handle_soft_error, icons, product_catalog, theme, utils::coalesce_result};
 
 pub struct DeviceSelectionModel {
     paired_devices: Vec<PairedDevice>,
@@ -54,48 +54,74 @@ impl DeviceSelectionModel {
     }
 
     pub fn view(&self) -> Element<'_, Message> {
-        let header = widget::row![
-            widget::text::title2(fl!("select-device")).width(Length::Fill),
-            widget::button::standard(fl!("add-device"))
-                .leading_icon(widget::icon::from_name("list-add-symbolic"))
+        let hero_header = widget::container(
+            widget::row![
+                widget::icon::icon(icons::openscq30()).size(48),
+                widget::column![
+                    widget::text::title2(fl!("openscq30")),
+                    widget::text::caption(fl!("select-device")),
+                ]
+                .spacing(2)
+                .width(Length::Fill),
+                widget::button::custom(
+                    widget::row![
+                        widget::icon::from_name("list-add-symbolic").size(16),
+                        widget::text::body(fl!("add-device")),
+                    ]
+                    .spacing(8)
+                    .align_y(alignment::Vertical::Center),
+                )
+                .class(theme::primary_glow_button())
+                .padding([10, 18])
                 .on_press(Message::AddDevice),
-        ]
-        .align_y(alignment::Vertical::Center);
+            ]
+            .spacing(16)
+            .align_y(alignment::Vertical::Center),
+        )
+        .padding([18, 22])
+        .width(Length::Fill)
+        .class(theme::hero_banner());
 
         let content: Element<'_, Message> = if self.is_loaded && self.paired_devices.is_empty() {
             widget::column![
-                header,
+                hero_header,
                 widget::container(
                     widget::column![
-                        widget::icon::from_name("audio-headphones-symbolic").size(48),
+                        widget::icon::icon(icons::openscq30()).size(64),
                         widget::text::title3(fl!("no-devices-found")),
                         widget::text::body(fl!("no-devices-found-hint")),
-                        widget::button::suggested(fl!("add-device"))
-                            .leading_icon(widget::icon::from_name("list-add-symbolic"))
-                            .on_press(Message::AddDevice),
+                        widget::button::custom(
+                            widget::row![
+                                widget::icon::from_name("list-add-symbolic").size(16),
+                                widget::text::body(fl!("add-device")),
+                            ]
+                            .spacing(8)
+                            .align_y(alignment::Vertical::Center),
+                        )
+                        .class(theme::primary_glow_button())
+                        .padding([10, 20])
+                        .on_press(Message::AddDevice),
                     ]
-                    .spacing(12)
+                    .spacing(14)
                     .align_x(alignment::Horizontal::Center),
                 )
-                .padding(24)
+                .padding(32)
                 .width(Length::Fill)
-                .class(cosmic::style::Container::Card)
-                .apply(widget::container)
-                .padding([24, 0]),
+                .class(theme::glass_card()),
             ]
-            .spacing(16)
-            .max_width(720)
+            .spacing(18)
+            .max_width(820)
             .into()
         } else {
-            widget::column(iter::once(header.into()).chain(self.items()))
-                .spacing(12)
-                .max_width(720)
+            widget::column(iter::once(hero_header.into()).chain(self.items()))
+                .spacing(14)
+                .max_width(820)
                 .into()
         };
 
         widget::scrollable(
             widget::container(content)
-                .padding([16, 20])
+                .padding([20, 24])
                 .width(Length::Fill)
                 .center_x(Length::Fill),
         )
@@ -109,31 +135,46 @@ impl DeviceSelectionModel {
             .iter()
             .enumerate()
             .map(move |(index, device)| {
+                let info = product_catalog::product_info(device.model);
+                let mut badges = widget::row![
+                    widget::container(widget::text::caption(info.model_code))
+                        .padding([3, 9])
+                        .class(theme::status_pill(false)),
+                    widget::container(widget::text::caption(info.category.label()))
+                        .padding([3, 9])
+                        .class(theme::status_pill(false)),
+                ]
+                .spacing(6);
+                if device.is_demo {
+                    badges = badges.push(
+                        widget::container(widget::text::caption(fl!("demo-mode").to_uppercase()))
+                            .padding([3, 9])
+                            .class(theme::status_pill(true)),
+                    );
+                }
+
                 widget::row![
-                    widget::icon::from_name("audio-headphones-symbolic").size(28),
+                    widget::icon::icon(info.category.icon()).size(48),
                     widget::column![
-                        widget::text::heading(device.model.translate()),
-                        widget::text::caption(format!("{} • {}", device.model, device.mac_address)),
+                        widget::text::title4(device.model.translate()),
+                        widget::text::caption(format!("{}", device.mac_address)),
+                        badges,
                     ]
-                    .push_maybe(
-                        device
-                            .is_demo
-                            .then(|| fl!("demo-mode").to_uppercase())
-                            .map(widget::text::caption),
-                    )
-                    .spacing(2)
+                    .spacing(5)
                     .width(Length::Fill),
                     widget::button::destructive(fl!("remove"))
                         .on_press(Message::RemoveDevice(index)),
-                    widget::button::suggested(fl!("connect"))
+                    widget::button::custom(widget::text::body(fl!("connect")))
+                        .class(theme::primary_glow_button())
+                        .padding([9, 18])
                         .on_press(Message::ConnectToDevice(index)),
                 ]
-                .spacing(12)
+                .spacing(14)
                 .align_y(alignment::Vertical::Center)
                 .apply(widget::container)
                 .width(Length::Fill)
-                .padding(16)
-                .class(cosmic::style::Container::Card)
+                .padding([16, 20])
+                .class(theme::glass_card())
                 .into()
             })
     }

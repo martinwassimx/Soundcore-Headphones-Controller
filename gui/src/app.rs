@@ -636,9 +636,8 @@ async fn handle_config_save_result(
 impl AppModel {
     fn apply_theme(&self) -> cosmic::app::Task<Message> {
         cosmic::command::set_theme(match self.config.get().theme {
-            AppTheme::System => self.core.system_theme().clone(),
+            AppTheme::System | AppTheme::Dark => crate::theme::brand_dark_theme(),
             AppTheme::Light => cosmic::Theme::light(),
-            AppTheme::Dark => cosmic::Theme::dark(),
         })
     }
 
@@ -654,6 +653,7 @@ impl AppModel {
     fn view_cancel(&self, device_name: &str) -> cosmic::Element<'_, Message> {
         widget::container(
             widget::column![
+                widget::icon::icon(crate::icons::openscq30()).size(52),
                 widget::progress_bar::indeterminate_circular(),
                 widget::text::title2(fl!("connecting-to", name = device_name)),
                 widget::button::destructive(fl!("cancel")).on_press(Message::CancelConnectToDevice),
@@ -661,9 +661,9 @@ impl AppModel {
             .spacing(16)
             .align_x(alignment::Horizontal::Center),
         )
-        .padding(24)
-        .max_width(420)
-        .class(cosmic::style::Container::Card)
+        .padding(28)
+        .max_width(440)
+        .class(crate::theme::hero_banner())
         .apply(widget::container)
         .center(Length::Fill)
         .into()

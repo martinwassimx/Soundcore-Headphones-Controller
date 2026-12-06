@@ -170,8 +170,36 @@ impl<Message> canvas::Program<Message, cosmic::Theme, cosmic::Renderer> for Equa
                 }
             }
 
-            let line_color = cosmic::iced::Color::from(theme.accent_color());
+            let line_color = crate::theme::CYAN_ACCENT;
+            let glow_color = cosmic::iced::Color::from_rgba(0.231, 0.510, 0.965, 0.30);
+            let fill_color = cosmic::iced::Color::from_rgba(0.133, 0.827, 0.933, 0.13);
+            let zero_y = top_margin + plot_height * self.normalized_y(0);
+
+            if points.len() >= 2 {
+                let area = canvas::Path::new(|builder| {
+                    builder.move_to(Point::new(points[0].x, zero_y));
+                    for point in &points {
+                        builder.line_to(*point);
+                    }
+                    if let Some(last) = points.last() {
+                        builder.line_to(Point::new(last.x, zero_y));
+                    }
+                    builder.close();
+                });
+                frame.fill(&area, fill_color);
+            }
+
             for (left, right) in points.iter().tuple_windows() {
+                frame.stroke(
+                    &canvas::Path::line(*left, *right),
+                    canvas::Stroke {
+                        style: canvas::stroke::Style::Solid(glow_color),
+                        width: 6.5,
+                        line_cap: canvas::LineCap::Round,
+                        line_join: canvas::LineJoin::Round,
+                        line_dash: canvas::LineDash::default(),
+                    },
+                );
                 frame.stroke(
                     &canvas::Path::line(*left, *right),
                     canvas::Stroke {
@@ -184,7 +212,8 @@ impl<Message> canvas::Program<Message, cosmic::Theme, cosmic::Renderer> for Equa
                 );
             }
             for point in &points {
-                frame.fill(&canvas::Path::circle(*point, 3.5), line_color);
+                frame.fill(&canvas::Path::circle(*point, 5.5), glow_color);
+                frame.fill(&canvas::Path::circle(*point, 3.2), line_color);
             }
         });
         vec![equalizer_line]

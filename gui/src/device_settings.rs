@@ -27,7 +27,7 @@ use crate::{
     app::DebugOpenSCQ30Device,
     equalizer_line, fl, handle_soft_error,
     openscq30_v1_migration::{self, LegacyEqualizerProfile},
-    throttle,
+    product_catalog, theme, throttle,
     utils::coalesce_result,
 };
 
@@ -550,22 +550,65 @@ impl DeviceSettingsModel {
     }
 
     pub fn view(&self) -> Element<'_, Message> {
-        if let Some(custom_category) = self.nav_model.active_data::<CustomCategory>() {
-            match custom_category {
-                CustomCategory::QuickPresets => self.quick_presets_model.view().map(Into::into),
-                CustomCategory::LegacyEqualizerMigration => {
-                    if let Some(model) = &self.legacy_equalizer_migration {
-                        model.view().map(Message::LegacyMigration)
-                    } else {
-                        widget::text("unreachable").into()
+        let info = product_catalog::product_info(self.device.model());
+        let connection_status = *self.device.connection_status().borrow();
+        let is_connected = matches!(connection_status, ConnectionStatus::Connected);
+
+        let device_banner = widget::container(
+            widget::row![
+                widget::icon::icon(info.category.icon()).size(42),
+                widget::column![
+                    widget::text::title3(self.device.model().translate()),
+                    widget::row![
+                        widget::container(widget::text::caption(info.model_code))
+                            .padding([2, 8])
+                            .class(theme::status_pill(false)),
+                        widget::container(widget::text::caption(if is_connected {
+                            fl!("active")
+                        } else {
+                            fl!("none")
+                        }))
+                        .padding([2, 8])
+                        .class(theme::status_pill(is_connected)),
+                    ]
+                    .spacing(6),
+                ]
+                .spacing(4)
+                .width(Length::Fill),
+                widget::button::standard(fl!("device-list"))
+                    .leading_icon(widget::icon::from_name("go-previous-symbolic"))
+                    .on_press(Message::Disconnect),
+            ]
+            .spacing(12)
+            .align_y(cosmic::iced::alignment::Vertical::Center),
+        )
+        .padding([14, 18])
+        .width(Length::Fill)
+        .class(theme::hero_banner());
+
+        let body: Element<'_, Message> =
+            if let Some(custom_category) = self.nav_model.active_data::<CustomCategory>() {
+                match custom_category {
+                    CustomCategory::QuickPresets => self.quick_presets_model.view().map(Into::into),
+                    CustomCategory::LegacyEqualizerMigration => {
+                        if let Some(model) = &self.legacy_equalizer_migration {
+                            model.view().map(Message::LegacyMigration)
+                        } else {
+                            widget::text("unreachable").into()
+                        }
                     }
                 }
-            }
-        } else if let Some(category_id) = self.nav_model.active_data::<CategoryId>() {
-            self.view_settings(category_id)
-        } else {
-            widget::space().into()
-        }
+            } else if let Some(category_id) = self.nav_model.active_data::<CategoryId>() {
+                self.view_settings(category_id)
+            } else {
+                widget::space().into()
+            };
+
+        widget::column![device_banner, body]
+            .spacing(14)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into()
     }
 
     fn view_settings<'a>(&'a self, category_id: &'a CategoryId) -> Element<'a, Message> {
@@ -681,14 +724,23 @@ impl DeviceSettingsModel {
                         value.to_vec(),
                     ))
                     .width(Length::Fill)
-                    .height(Length::Fixed(130.0)),
+                    .height(Length::Fixed(140.0)),
                 )
-                .padding(12)
+                .padding(14)
                 .width(Length::Fill)
-                .class(cosmic::style::Container::Card);
+                .class(theme::glass_card());
 
                 if !read_only {
+                    let flat_values = vec![0i16; setting.band_hz.len()];
+                    let reset_row: Element<'a, Message> = widget::row![
+                        widget::space::horizontal().width(Length::Fill),
+                        widget::button::standard("0.0 dB")
+                            .leading_icon(widget::icon::from_name("edit-undo-symbolic"))
+                            .on_press(Message::SetSetting(setting_id, flat_values.into())),
+                    ]
+                    .into();
                     std::iter::once(Element::from(curve_preview))
+                        .chain(std::iter::once(reset_row))
                         .chain(controls::horizontal_equalizer(
                             setting,
                             value,

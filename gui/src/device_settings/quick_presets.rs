@@ -1,5 +1,5 @@
 use cosmic::{
-    Element, Task,
+    Apply, Element, Task,
     app::ContextDrawer,
     iced::{Length, alignment},
     widget,
@@ -7,7 +7,7 @@ use cosmic::{
 use openscq30_i18n::Translate;
 use openscq30_lib::{quick_presets::QuickPresetsHandler, settings, storage::QuickPreset};
 
-use crate::{app::DebugOpenSCQ30Device, fl, handle_soft_error, utils::coalesce_result};
+use crate::{app::DebugOpenSCQ30Device, fl, handle_soft_error, theme, utils::coalesce_result};
 
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -67,28 +67,83 @@ impl QuickPresetsModel {
     }
 
     pub fn view(&self) -> Element<'_, Message> {
+        let header = widget::container(
+            widget::row![
+                widget::text::title3(fl!("quick-presets")).width(Length::Fill),
+                widget::button::custom(
+                    widget::row![
+                        widget::icon::from_name("list-add-symbolic").size(16),
+                        widget::text::body(fl!("create-quick-preset")),
+                    ]
+                    .spacing(8)
+                    .align_y(alignment::Vertical::Center),
+                )
+                .class(theme::primary_glow_button())
+                .padding([8, 16])
+                .on_press(Message::ShowCreateQuickPresetDialog),
+            ]
+            .align_y(alignment::Vertical::Center),
+        )
+        .padding([14, 18])
+        .width(Length::Fill)
+        .class(theme::hero_banner());
+
         if let Some(quick_presets) = &self.quick_presets {
-            widget::column![
-                widget::button::standard(fl!("create-quick-preset"))
-                    .on_press(Message::ShowCreateQuickPresetDialog),
+            let list: Element<'_, Message> = if quick_presets.is_empty() {
+                widget::container(widget::text::body(fl!("create-quick-preset")))
+                    .padding(24)
+                    .width(Length::Fill)
+                    .class(theme::glass_card())
+                    .into()
+            } else {
                 widget::column(quick_presets.iter().enumerate().map(|(i, preset)| {
                     widget::row![
-                        widget::text(&preset.name).width(Length::Fill),
-                        widget::button::standard(fl!("activate"))
+                        widget::text::heading(&preset.name).width(Length::Fill),
+                        widget::button::custom(widget::text::body(fl!("activate")))
+                            .class(theme::primary_glow_button())
+                            .padding([7, 14])
                             .on_press(Message::ActivateQuickPreset(i)),
                         widget::button::standard(fl!("edit")).on_press(Message::EditQuickPreset(i)),
                         widget::button::destructive(fl!("delete"))
                             .on_press(Message::ShowDeleteQuickPresetDialog(i)),
                     ]
-                    .padding(10)
+                    .spacing(8)
                     .align_y(alignment::Vertical::Center)
+                    .apply(widget::container)
+                    .padding([12, 16])
+                    .width(Length::Fill)
+                    .class(theme::glass_card())
                     .into()
-                })),
-            ]
+                }))
+                .spacing(10)
+                .into()
+            };
+
+            widget::scrollable(
+                widget::column![header, list]
+                    .spacing(14)
+                    .width(Length::Fill),
+            )
             .width(Length::Fill)
             .into()
         } else {
-            widget::text(fl!("loading-item", item = fl!("quick-presets"))).into()
+            widget::column![
+                header,
+                widget::container(
+                    widget::column![
+                        widget::progress_bar::indeterminate_circular(),
+                        widget::text::body(fl!("loading-item", item = fl!("quick-presets"))),
+                    ]
+                    .spacing(12)
+                    .align_x(alignment::Horizontal::Center),
+                )
+                .padding(24)
+                .width(Length::Fill)
+                .class(theme::glass_card()),
+            ]
+            .spacing(14)
+            .width(Length::Fill)
+            .into()
         }
     }
 
