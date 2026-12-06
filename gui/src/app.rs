@@ -165,6 +165,7 @@ impl Application for AppModel {
     fn init(core: Core, flags: Self::Flags) -> (Self, cosmic::app::Task<Self::Message>) {
         let about = widget::about::About::default()
             .name(fl!("openscq30"))
+            .comments("Ma Soundcore Headphones Controller")
             .icon(crate::icons::openscq30())
             .version(env!("CARGO_PKG_VERSION"))
             .author(env!("CARGO_PKG_AUTHORS"))

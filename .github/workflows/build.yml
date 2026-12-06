@@ -40,7 +40,7 @@ jobs:
         run: |
           mv build-output/openscq30.exe build-output/openscq30-cli-windows-x86_64.exe
           mv build-output/openscq30-gui.exe build-output/openscq30-gui-windows-x86_64.exe
-          mv build-output/openscq30-gui-installer.exe build-output/openscq30-gui-installer-windows-x86_64.exe
+          mv build-output/Ma-Soundcore-Headphones-Controller-Setup-*.exe build-output/Ma-Soundcore-Headphones-Controller-Setup-2.13.0-windows-x86_64.exe
 
       - name: Attest artifacts
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2

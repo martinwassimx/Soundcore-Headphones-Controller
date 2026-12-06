@@ -59,7 +59,10 @@ impl DeviceSelectionModel {
                 widget::icon::icon(icons::openscq30()).size(48),
                 widget::column![
                     widget::text::title2(fl!("openscq30")),
-                    widget::text::caption(fl!("select-device")),
+                    widget::text::caption(format!(
+                        "Ma Soundcore Headphones Controller • {}",
+                        fl!("select-device")
+                    )),
                 ]
                 .spacing(2)
                 .width(Length::Fill),

@@ -1,5 +1,5 @@
 language-name = Русский
-openscq30 = Soundcore-Headphones-Controller
+openscq30 = Ma Controller
 device-selection = Выбор устройства
 select-device = Выберите устройство
 connect = Подключить

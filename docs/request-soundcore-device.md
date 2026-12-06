@@ -1,6 +1,6 @@
 # Requesting support for a new Soundcore device
 
-Soundcore-Headphones-Controller includes a feature to gather the information needed to add support for a new device. See the instructions for your platform, and include that information when you open an issue.
+Ma Soundcore Headphones Controller (**Ma Controller**) includes a feature to gather the information needed to add support for a new device. See the instructions for your platform, and include that information when you open an issue.
 
 ## GUI
 

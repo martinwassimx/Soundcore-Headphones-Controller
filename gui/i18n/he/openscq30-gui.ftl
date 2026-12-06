@@ -1,5 +1,5 @@
 language-name = עברית
-openscq30 = Soundcore-Headphones-Controller
+openscq30 = Ma Controller
 device-selection = בחירת מכשיר
 select-device = בחר מכשיר
 connecting-to = מתחבר אל { $name }

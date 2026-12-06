@@ -1,4 +1,5 @@
-#define AppName "Soundcore-Headphones-Controller"
+#define AppName "Ma Soundcore Headphones Controller"
+#define ShortcutName "Ma Controller"
 #define AppExeName "openscq30-gui.exe"
 #define AppVersion "2.13.0"
 
@@ -10,10 +11,10 @@ AppCopyright=(C) Kyle Scheuing; Maintained by Martin
 AppPublisher=Martin
 AppPublisherURL=https://github.com/martinwassimx/Soundcore-Headphones-Controller
 LicenseFile=..\..\LICENSE.txt
-OutputBaseFilename=openscq30-gui-installer
+OutputBaseFilename=Ma-Soundcore-Headphones-Controller-Setup-{#AppVersion}
 WizardStyle=modern
 DefaultDirName={autopf}\{#AppName}
-DefaultGroupName={#AppName}
+DefaultGroupName={#ShortcutName}
 DisableProgramGroupPage=auto
 SetupIconFile=..\..\gui\resources\com.oppzippy.OpenSCQ30.ico
 UninstallDisplayIcon={app}\{#AppExeName}
@@ -31,8 +32,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "root\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
+Name: "{group}\{#ShortcutName}"; Filename: "{app}\{#AppExeName}"
+Name: "{autodesktop}\{#ShortcutName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "Launch program"; Flags: nowait postinstall skipifsilent

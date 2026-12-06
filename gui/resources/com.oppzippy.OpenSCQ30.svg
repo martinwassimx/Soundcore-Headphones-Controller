@@ -10,18 +10,15 @@
       <stop offset="50%" stop-color="#3B82F6"/>
       <stop offset="100%" stop-color="#1D4ED8"/>
     </linearGradient>
-    <linearGradient id="cyanGrad" x1="88" y1="92" x2="168" y2="176" gradientUnits="userSpaceOnUse">
+    <linearGradient id="cyanGrad" x1="88" y1="104" x2="168" y2="178" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#67E8F9"/>
       <stop offset="100%" stop-color="#06B6D4"/>
     </linearGradient>
   </defs>
-  <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#bgGrad)" stroke="#2563EB" stroke-opacity="0.45" stroke-width="4"/>
-  <circle cx="128" cy="128" r="88" fill="#1D4ED8" fill-opacity="0.12"/>
-  <path d="M58 144V124C58 85.34 89.34 54 128 54C166.66 54 198 85.34 198 124V144" stroke="url(#blueGrad)" stroke-width="18" stroke-linecap="round"/>
-  <rect x="42" y="124" width="34" height="70" rx="17" fill="url(#blueGrad)" stroke="#93C5FD" stroke-opacity="0.55" stroke-width="2.5"/>
-  <rect x="180" y="124" width="34" height="70" rx="17" fill="url(#blueGrad)" stroke="#93C5FD" stroke-opacity="0.55" stroke-width="2.5"/>
-  <rect x="94" y="132" width="12" height="34" rx="6" fill="url(#cyanGrad)"/>
-  <rect x="113" y="114" width="12" height="62" rx="6" fill="url(#cyanGrad)"/>
-  <rect x="132" y="102" width="12" height="82" rx="6" fill="url(#cyanGrad)"/>
-  <rect x="151" y="122" width="12" height="50" rx="6" fill="url(#cyanGrad)"/>
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#bgGrad)" stroke="#2563EB" stroke-opacity="0.50" stroke-width="4"/>
+  <circle cx="128" cy="128" r="88" fill="#1D4ED8" fill-opacity="0.14"/>
+  <path d="M56 144V124C56 84.24 88.24 52 128 52C167.76 52 200 84.24 200 124V144" stroke="url(#blueGrad)" stroke-width="18" stroke-linecap="round"/>
+  <rect x="40" y="124" width="34" height="72" rx="17" fill="url(#blueGrad)" stroke="#93C5FD" stroke-opacity="0.6" stroke-width="2.5"/>
+  <rect x="182" y="124" width="34" height="72" rx="17" fill="url(#blueGrad)" stroke="#93C5FD" stroke-opacity="0.6" stroke-width="2.5"/>
+  <path d="M92 172V118L128 154L164 118V172" stroke="url(#cyanGrad)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

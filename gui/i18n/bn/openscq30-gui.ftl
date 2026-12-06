@@ -1,5 +1,5 @@
 language-name = বাংলা
-openscq30 = Soundcore-Headphones-Controller
+openscq30 = Ma Controller
 device-selection = ডিভাইস বাছুন
 connect = কানেক্ট করুন
 connecting-to = { $name } - এ কানেক্ট করা হচ্ছে

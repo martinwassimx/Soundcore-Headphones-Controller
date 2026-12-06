@@ -7,11 +7,11 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "Martin"
-            VALUE "FileDescription", "Soundcore-Headphones-Controller"
+            VALUE "FileDescription", "Ma Soundcore Headphones Controller"
             VALUE "FileVersion", "${VERSION}"
             VALUE "InternalName", "openscq30-gui"
             VALUE "OriginalFilename", "openscq30-gui.exe"
-            VALUE "ProductName", "Soundcore-Headphones-Controller"
+            VALUE "ProductName", "Ma Controller"
             VALUE "ProductVersion", "${VERSION}"
             VALUE "LegalCopyright", "(C) Kyle Scheuing; Maintained by Martin"
         END

@@ -1,6 +1,6 @@
 ## About
 
-Soundcore-Headphones-Controller is free software (GPL-3.0-or-later, originally forked from OpenSCQ30) for controlling settings for Soundcore headphones and earbuds.
+Ma Soundcore Headphones Controller (**Ma Controller**) is free software (GPL-3.0-or-later, originally forked from OpenSCQ30) for controlling settings for Soundcore headphones and earbuds on Windows.
 
 - **Repository & Maintainer**: [martinwassimx/Soundcore-Headphones-Controller](https://github.com/martinwassimx/Soundcore-Headphones-Controller) (Maintained by **Martin**).
 

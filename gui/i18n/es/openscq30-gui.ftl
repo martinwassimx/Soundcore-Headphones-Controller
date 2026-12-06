@@ -1,5 +1,5 @@
 language-name = Español
-openscq30 = Soundcore-Headphones-Controller
+openscq30 = Ma Controller
 device-selection = Selección de dispositivo
 select-device = Seleccionar dispositivo
 connect = Conectar
