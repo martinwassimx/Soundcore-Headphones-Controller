@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::Arc};
+use std::{panic::Location, path::PathBuf, sync::Arc};
 
 use macaddr::MacAddr6;
 
@@ -9,7 +9,7 @@ use crate::{
 };
 
 use super::{
-    connection::ConnectionDescriptor,
+    connection::{self, ConnectionDescriptor},
     device::{self, OpenSCQ30Device},
     quick_presets::QuickPresetsHandler,
 };
@@ -66,11 +66,17 @@ impl OpenSCQ30Session {
         &self,
         model: DeviceModel,
     ) -> device::Result<Vec<ConnectionDescriptor>> {
-        self.list_devices_with_backends(
-            &connection_backend::default_backends().expect("no default backends available"),
-            model,
-        )
-        .await
+        self.list_devices_with_optional_backends(connection_backend::default_backends(), model)
+            .await
+    }
+
+    async fn list_devices_with_optional_backends<B: ConnectionBackends + 'static>(
+        &self,
+        backends: Option<B>,
+        model: DeviceModel,
+    ) -> device::Result<Vec<ConnectionDescriptor>> {
+        let backends = Self::require_backends(backends)?;
+        self.list_devices_with_backends(&backends, model).await
     }
 
     /// Lists all potential devices that could be paired with using the specified connection backends.
@@ -103,11 +109,17 @@ impl OpenSCQ30Session {
         &self,
         mac_address: MacAddr6,
     ) -> device::Result<Arc<dyn OpenSCQ30Device + Send + Sync>> {
-        self.connect_with_backends(
-            &connection_backend::default_backends().expect("no default backends available"),
-            mac_address,
-        )
-        .await
+        self.connect_with_optional_backends(connection_backend::default_backends(), mac_address)
+            .await
+    }
+
+    async fn connect_with_optional_backends<B: ConnectionBackends + 'static>(
+        &self,
+        backends: Option<B>,
+        mac_address: MacAddr6,
+    ) -> device::Result<Arc<dyn OpenSCQ30Device + Send + Sync>> {
+        let backends = Self::require_backends(backends)?;
+        self.connect_with_backends(&backends, mac_address).await
     }
 
     /// Connects to a paired device using the specified backends.
@@ -136,5 +148,64 @@ impl OpenSCQ30Session {
 
     pub fn quick_preset_handler(&self) -> QuickPresetsHandler {
         QuickPresetsHandler::new(self.database.clone())
+    }
+
+    #[track_caller]
+    fn require_backends<B: ConnectionBackends>(backends: Option<B>) -> device::Result<B> {
+        backends.ok_or_else(|| {
+            connection::Error::BluetoothAdapterUnavailable {
+                source: None,
+                location: Location::caller(),
+            }
+            .into()
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::connection_backend::mock::rfcomm::MockRfcommBackend;
+
+    struct DummyBackends;
+    impl ConnectionBackends for DummyBackends {
+        type Rfcomm = MockRfcommBackend;
+
+        async fn rfcomm(&self) -> connection::Result<Self::Rfcomm> {
+            unreachable!()
+        }
+    }
+
+    #[tokio::test]
+    async fn list_devices_without_backends_returns_bluetooth_adapter_unavailable() {
+        let session = OpenSCQ30Session::new_with_in_memory_db().await.unwrap();
+        let err = session
+            .list_devices_with_optional_backends::<DummyBackends>(None, DeviceModel::SoundcoreA3028)
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            device::Error::ConnectionError {
+                source: connection::Error::BluetoothAdapterUnavailable { .. },
+                ..
+            }
+        ));
+    }
+
+    #[tokio::test]
+    async fn connect_without_backends_returns_bluetooth_adapter_unavailable() {
+        let session = OpenSCQ30Session::new_with_in_memory_db().await.unwrap();
+        let err = session
+            .connect_with_optional_backends::<DummyBackends>(None, MacAddr6::nil())
+            .await
+            .err()
+            .expect("expected error");
+        assert!(matches!(
+            err,
+            device::Error::ConnectionError {
+                source: connection::Error::BluetoothAdapterUnavailable { .. },
+                ..
+            }
+        ));
     }
 }

@@ -95,9 +95,8 @@ impl AddDeviceModel {
                     .id(ui_model.search_widget_id.clone())
                     .on_input(Message::SetDeviceModelSearchQuery),
             ]
-            .spacing(8)
-            // padding should not apply to the list of devices, since those are buttons with their own padding
-            .padding([0, 10]),
+            .spacing(10)
+            .padding([12, 16]),
             widget::scrollable(widget::column(
                 DeviceModel::iter()
                     .zip(&ui_model.device_models_lowercase)
@@ -182,20 +181,28 @@ impl AddDeviceModel {
                         }
                     }
                 ]
-                .spacing(8)
-                .padding([0, 10]),
+                .spacing(10)
+                .padding([12, 16]),
                 if let Some(devices) = &ui_model.devices {
-                    widget::scrollable(widget::column(
-                        devices
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, device)| {
-                                device
-                                    .name
-                                    .to_lowercase()
-                                    .contains(&ui_model.search_query.to_lowercase())
-                            })
-                            .map(|(index, device)| {
+                    let filtered: Vec<_> = devices
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, device)| {
+                            device
+                                .name
+                                .to_lowercase()
+                                .contains(&ui_model.search_query.to_lowercase())
+                        })
+                        .collect();
+                    if filtered.is_empty() {
+                        widget::container(widget::text::body(fl!("no-bluetooth-devices-found")))
+                            .padding(24)
+                            .width(Length::Fill)
+                            .center_x(Length::Fill)
+                            .into()
+                    } else {
+                        widget::scrollable(widget::column(filtered.into_iter().map(
+                            |(index, device)| {
                                 widget::button::custom(
                                     widget::row![
                                         widget::text(&device.name),
@@ -210,9 +217,10 @@ impl AddDeviceModel {
                                 .width(Length::Fill)
                                 .on_press(Message::SelectDevice(index, ui_model.is_demo_mode))
                                 .into()
-                            }),
-                    ))
-                    .into()
+                            },
+                        )))
+                        .into()
+                    }
                 } else {
                     Self::loading()
                 }

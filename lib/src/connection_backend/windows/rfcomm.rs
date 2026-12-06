@@ -62,8 +62,7 @@ impl RfcommBackend for WindowsRfcommBackend {
             }
             Ok(descriptors)
         })
-        .await
-        .unwrap()
+        .await?
     }
 
     async fn connect(
@@ -90,8 +89,7 @@ impl RfcommBackend for WindowsRfcommBackend {
                 }
             },
         )
-        .await
-        .unwrap()
+        .await?
     }
 }
 
@@ -334,8 +332,7 @@ impl RfcommConnection for WindowsRfcommConnection {
             trace!("wrote packet: {data:?}");
             Ok(())
         })
-        .await
-        .unwrap()
+        .await?
     }
 
     fn read_channel(&self) -> mpsc::Receiver<Vec<u8>> {

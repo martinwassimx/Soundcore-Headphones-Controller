@@ -1,13 +1,12 @@
 ## About
 
-OpenSCQ30 is free software for controlling settings for Soundcore headphones and earbuds. It was originally intended for the Soundcore Life Q30, after which the project was named, but a range of devices are now supported.
+Soundcore-Headphones-Controller is free software (GPL-3.0-or-later, originally forked from OpenSCQ30) for controlling settings for Soundcore headphones and earbuds.
+
+- **Repository & Maintainer**: [martinwassimx/Soundcore-Headphones-Controller](https://github.com/martinwassimx/Soundcore-Headphones-Controller) (Maintained by **Martin**).
 
 ### Supported Platforms
 
-[x] Windows - Ready  
-[x] Linux - Ready  
-[x] Android - Ready  
-[ ] MacOS - Beta
+[x] Windows - Supported (Desktop GUI & CLI)
 
 ### Supported Devices
 
@@ -59,29 +58,17 @@ If there's a device not in this list that you want to see supported, check if th
 
 ## Installing
 
-See [GitHub Releases](https://github.com/Oppzippy/OpenSCQ30/releases). All files are signed with [my GPG key](https://kylescheuing.com/publickey.txt).
+See [GitHub Releases](https://github.com/martinwassimx/Soundcore-Headphones-Controller/releases) or build from source using the guides in `docs/`.
 
-[![Flathub](https://img.shields.io/flathub/v/com.oppzippy.OpenSCQ30)](https://flathub.org/apps/com.oppzippy.OpenSCQ30)
-[![IzzyOnDroid](https://img.shields.io/endpoint?url=https://apt.izzysoft.de/fdroid/api/v1/shield/com.oppzippy.openscq30)](https://apt.izzysoft.de/fdroid/index/apk/com.oppzippy.openscq30)
+## Repository
 
-[![Packaging status](https://repology.org/badge/vertical-allrepos/openscq30.svg)](https://repology.org/project/openscq30/versions)
-
-## Mirrors
-
-Issues and pull requests are accepted on both GitHub and Codeberg, although CI and releases are only on github.
-
-- GitHub: https://github.com/Oppzippy/OpenSCQ30
-- Codeberg: https://codeberg.org/Oppzippy/OpenSCQ30
+- GitHub: https://github.com/martinwassimx/Soundcore-Headphones-Controller
 
 ## Contributing
 
 ### Code
 
-See [docs/development.md](docs/development.md)
-
-### Translations
-
-[![Translation status](https://translate.codeberg.org/widget/openscq30/multi-auto.svg)](https://translate.codeberg.org/engage/openscq30/)
+See [docs/development.md](docs/development.md) and [docs/architecture.md](docs/architecture.md).
 
 ## Demo
 
@@ -89,16 +76,9 @@ See [docs/development.md](docs/development.md)
 
 [desktop-demo.webm](https://github.com/user-attachments/assets/3df615f5-2e5d-44e8-9604-f5175c11ea5b)
 
-### Android
-
-[android-demo.webm](https://github.com/user-attachments/assets/bf48a9f3-db73-4f26-b1e7-edac5f3fba32)
-
 ## Building
 
 - Windows: [docs/build-windows.md](docs/build-windows.md)
-- MacOS: [docs/build-macos.md](docs/build-macos.md)
-- Linux: [docs/build-linux.md](docs/build-linux.md)
-- Android: [docs/build-android.md](docs/build-android.md)
 
 ## Running Tests
 

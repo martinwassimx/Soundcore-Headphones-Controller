@@ -4,19 +4,42 @@ use cosmic::{Element, iced::alignment, widget};
 
 use crate::{device_settings::labeled_setting_row, fl};
 
-pub fn time_of_day<'a, M>(
-    name: Cow<'a, str>,
-    maybe_is_pm: Option<bool>,
-    hour_text: Cow<'a, str>,
-    minute_text: Cow<'a, str>,
-    on_hour_change: impl Fn(String) -> M + Clone + 'static,
-    on_minute_change: impl Fn(String) -> M + Clone + 'static,
-    on_pm_change: impl Fn(bool) -> M + Clone + Send + Sync + 'static,
-    on_refresh: M,
-) -> Element<'a, M>
+pub struct TimeOfDayParams<
+    'a,
+    M,
+    OnHour = fn(String) -> M,
+    OnMinute = fn(String) -> M,
+    OnPm = fn(bool) -> M,
+> {
+    pub name: Cow<'a, str>,
+    pub maybe_is_pm: Option<bool>,
+    pub hour_text: Cow<'a, str>,
+    pub minute_text: Cow<'a, str>,
+    pub on_hour_change: OnHour,
+    pub on_minute_change: OnMinute,
+    pub on_pm_change: OnPm,
+    pub on_refresh: M,
+}
+
+pub fn time_of_day<M, OnHour, OnMinute, OnPm>(
+    params: TimeOfDayParams<'_, M, OnHour, OnMinute, OnPm>,
+) -> Element<'_, M>
 where
     M: Clone + 'static,
+    OnHour: Fn(String) -> M + Clone + 'static,
+    OnMinute: Fn(String) -> M + Clone + 'static,
+    OnPm: Fn(bool) -> M + Clone + Send + Sync + 'static,
 {
+    let TimeOfDayParams {
+        name,
+        maybe_is_pm,
+        hour_text,
+        minute_text,
+        on_hour_change,
+        on_minute_change,
+        on_pm_change,
+        on_refresh,
+    } = params;
     labeled_setting_row(
         name,
         widget::row![

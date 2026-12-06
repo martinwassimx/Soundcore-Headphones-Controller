@@ -141,8 +141,7 @@ impl RfcommConnection for WinsockRfcommConnection {
             trace!("wrote packet: {data:?}");
             Ok(())
         })
-        .await
-        .unwrap()
+        .await?
     }
 
     fn read_channel(&self) -> mpsc::Receiver<Vec<u8>> {

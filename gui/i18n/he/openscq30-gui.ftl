@@ -1,5 +1,5 @@
 language-name = עברית
-openscq30 = OpenSCQ30
+openscq30 = Soundcore-Headphones-Controller
 device-selection = בחירת מכשיר
 select-device = בחר מכשיר
 connecting-to = מתחבר אל { $name }
@@ -45,3 +45,6 @@ confirm = אישור
 execute = בצע
 default = ברירת מחדל
 preferred-language = שפה מועדפת
+no-devices-found = עדיין אין מכשירים משויכים
+no-devices-found-hint = יש לשייך את מכשיר ה-Soundcore בהגדרות ה-Bluetooth של המערכת ולאחר מכן להוסיף אותו כאן — או לנסות את מצב ההדגמה.
+no-bluetooth-devices-found = לא נמצאו מכשירי Bluetooth תואמים. יש לוודא שהמכשיר דולק ומחובר בהגדרות ה-Bluetooth של המערכת, או להפעיל את מצב ההדגמה.

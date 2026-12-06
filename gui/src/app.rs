@@ -652,13 +652,18 @@ impl AppModel {
     }
 
     fn view_cancel(&self, device_name: &str) -> cosmic::Element<'_, Message> {
-        widget::column![
-            widget::progress_bar::indeterminate_circular(),
-            widget::text::title2(fl!("connecting-to", name = device_name)),
-            widget::button::destructive(fl!("cancel")).on_press(Message::CancelConnectToDevice),
-        ]
-        .spacing(10)
-        .align_x(alignment::Horizontal::Center)
+        widget::container(
+            widget::column![
+                widget::progress_bar::indeterminate_circular(),
+                widget::text::title2(fl!("connecting-to", name = device_name)),
+                widget::button::destructive(fl!("cancel")).on_press(Message::CancelConnectToDevice),
+            ]
+            .spacing(16)
+            .align_x(alignment::Horizontal::Center),
+        )
+        .padding(24)
+        .max_width(420)
+        .class(cosmic::style::Container::Card)
         .apply(widget::container)
         .center(Length::Fill)
         .into()

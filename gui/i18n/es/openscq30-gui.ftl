@@ -1,5 +1,5 @@
 language-name = Español
-openscq30 = OpenSCQ30
+openscq30 = Soundcore-Headphones-Controller
 device-selection = Selección de dispositivo
 select-device = Seleccionar dispositivo
 connect = Conectar
@@ -54,3 +54,6 @@ theme = Aspecto
 system-theme = Predeterminado del sistema
 light-theme = Claro
 dark-theme = Oscuro
+no-devices-found = Aún no hay dispositivos emparejados
+no-devices-found-hint = Empareja tu dispositivo Soundcore en los ajustes de Bluetooth del sistema y añádelo aquí, o prueba el modo de demostración.
+no-bluetooth-devices-found = No se encontraron dispositivos Bluetooth coincidentes. Asegúrate de que tu dispositivo esté encendido y conectado en los ajustes de Bluetooth del sistema, o activa el modo de demostración.

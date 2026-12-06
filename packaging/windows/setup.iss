@@ -1,4 +1,4 @@
-#define AppName "OpenSCQ30"
+#define AppName "Soundcore-Headphones-Controller"
 #define AppExeName "openscq30-gui.exe"
 #define AppVersion "2.13.0"
 
@@ -6,9 +6,9 @@
 AppName={#AppName}
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}
-AppCopyright=(C) Kyle Scheuing
-AppPublisher=Oppzippy
-AppPublisherURL=https://github.com/Oppzippy/OpenSCQ30
+AppCopyright=(C) Kyle Scheuing; Maintained by Martin
+AppPublisher=Martin
+AppPublisherURL=https://github.com/martinwassimx/Soundcore-Headphones-Controller
 OutputBaseFilename=openscq30-gui-installer
 WizardStyle=modern
 DefaultDirName={autopf}\{#AppName}

@@ -47,3 +47,6 @@ dark-theme = Tối
 color-hue-in-degrees = Sắc độ màu tính bằng độ
 hour = Giờ
 minute = Phút
+no-devices-found = Chưa có thiết bị nào được ghép nối
+no-devices-found-hint = Hãy ghép nối thiết bị Soundcore trong cài đặt Bluetooth của hệ thống, sau đó thêm tại đây — hoặc dùng thử Chế độ Demo.
+no-bluetooth-devices-found = Không tìm thấy thiết bị Bluetooth phù hợp. Hãy đảm bảo thiết bị đang bật và đã kết nối trong cài đặt Bluetooth của hệ thống, hoặc bật Chế độ Demo.

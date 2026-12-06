@@ -1,5 +1,5 @@
 language-name = 中文
-openscq30 = OpenSCQ30
+openscq30 = Soundcore-Headphones-Controller
 device-selection = 设备选择
 select-device = 选择设备
 connect = 连接
@@ -54,3 +54,6 @@ am = 上午
 pm = 下午
 hour = 时
 minute = 分
+no-devices-found = 尚未配对任何设备
+no-devices-found-hint = 请先在系统蓝牙设置中配对您的 Soundcore 设备，然后在此添加——或使用演示模式体验。
+no-bluetooth-devices-found = 未找到匹配的蓝牙设备。请确保设备已开机并在系统蓝牙设置中连接，或开启演示模式。
