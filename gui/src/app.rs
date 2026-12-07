@@ -152,7 +152,7 @@ impl Application for AppModel {
     type Flags = AppFlags;
     type Message = Message;
 
-    const APP_ID: &'static str = "com.oppzippy.OpenSCQ30";
+    const APP_ID: &'static str = "io.github.martinwassimx.MaController";
 
     fn core(&self) -> &Core {
         &self.core
@@ -166,7 +166,7 @@ impl Application for AppModel {
         let about = widget::about::About::default()
             .name(fl!("openscq30"))
             .comments("Ma Soundcore Headphones Controller")
-            .icon(crate::icons::openscq30())
+            .icon(crate::icons::app_logo())
             .version(env!("CARGO_PKG_VERSION"))
             .author(env!("CARGO_PKG_AUTHORS"))
             .license(env!("CARGO_PKG_LICENSE"))
@@ -656,7 +656,7 @@ impl Application for AppModel {
                 self.about = widget::about::About::default()
                     .name(fl!("openscq30"))
                     .comments("Ma Soundcore Headphones Controller")
-                    .icon(crate::icons::openscq30())
+                    .icon(crate::icons::app_logo())
                     .version(env!("CARGO_PKG_VERSION"))
                     .author(env!("CARGO_PKG_AUTHORS"))
                     .license(env!("CARGO_PKG_LICENSE"))
@@ -728,7 +728,7 @@ impl AppModel {
     fn view_cancel(&self, device_name: &str) -> cosmic::Element<'_, Message> {
         widget::container(
             widget::column![
-                widget::icon::icon(crate::icons::openscq30()).size(52),
+                widget::icon::icon(crate::icons::app_logo()).size(52),
                 widget::progress_bar::indeterminate_circular(),
                 widget::text::title2(fl!("connecting-to", name = device_name)),
                 widget::button::destructive(fl!("cancel")).on_press(Message::CancelConnectToDevice),

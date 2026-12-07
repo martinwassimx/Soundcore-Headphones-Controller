@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="gui/resources/com.oppzippy.OpenSCQ30.svg" alt="Ma Controller Logo" width="112" height="112" />
+<img src="gui/resources/ma-controller.svg" alt="Ma Controller Logo" width="112" height="112" />
 
 # Ma Soundcore Headphones Controller
 
@@ -19,9 +19,9 @@
 
 ## Overview
 
-**Ma Soundcore Headphones Controller** (**Ma Controller**) is a native, open-source Windows desktop application built in Rust for controlling Anker Soundcore headphones, earbuds, open-ear audio wearables, and portable speakers over Bluetooth Classic RFCOMM—with zero cloud account or internet connection required.
+**Ma Soundcore Headphones Controller** (**Ma Controller**) is a native, open-source Windows desktop application built in Rust for controlling Soundcore headphones, earbuds, open-ear audio wearables, and portable speakers over Bluetooth Classic RFCOMM—with zero cloud account or internet connection required.
 
-Originally forked from [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30) by Kyle Scheuing and maintained for Windows by **Martin**.
+Designed for speed, clean studio aesthetics, and full English & Arabic RTL support, Ma Controller is developed and maintained for Windows by **Martin**.
 
 ---
 
@@ -197,8 +197,8 @@ Contributions are welcome! Please review [docs/architecture.md](docs/architectur
 
 ---
 
-## License & Attribution
+## License & Legal Notices
 
 - **License**: [GPL-3.0-or-later](LICENSE.txt)
 - **Maintainer**: **Martin** ([martinwassimx/Soundcore-Headphones-Controller](https://github.com/martinwassimx/Soundcore-Headphones-Controller))
-- **Upstream Attribution**: Originally forked from OpenSCQ30 (`(C) Kyle Scheuing`).
+- **Notices**: See [NOTICE.md](NOTICE.md) for copyright notices and legal attributions.

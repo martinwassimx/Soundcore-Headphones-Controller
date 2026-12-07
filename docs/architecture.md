@@ -1,6 +1,6 @@
 # Ma Soundcore Headphones Controller Architecture
 
-Ma Soundcore Headphones Controller (**Ma Controller**, originally forked from OpenSCQ30) is a Windows desktop application structured around a shared, UI-agnostic Rust core library (`openscq30-lib`) consumed by two Windows frontends: Desktop GUI (`openscq30-gui`) and CLI (`openscq30-cli`).
+Ma Soundcore Headphones Controller (**Ma Controller**) is a Windows desktop application structured around a shared, UI-agnostic Rust core library (`openscq30-lib`) consumed by two Windows frontends: Desktop GUI (`openscq30-gui`) and CLI (`openscq30-cli`).
 
 ## Workspace Crates
 

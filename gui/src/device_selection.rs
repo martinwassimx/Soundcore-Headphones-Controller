@@ -61,7 +61,7 @@ impl DeviceSelectionModel {
             let hero_header = widget::container(
                 rtl::dir_row(
                     vec![
-                        widget::icon::icon(icons::openscq30()).size(54).into(),
+                        widget::icon::icon(icons::app_logo()).size(54).into(),
                         widget::column![
                             rtl::dir_row(
                                 vec![
@@ -118,7 +118,7 @@ impl DeviceSelectionModel {
                     hero_header,
                     widget::container(
                         widget::column![
-                            widget::icon::icon(icons::openscq30()).size(72),
+                            widget::icon::icon(icons::app_logo()).size(72),
                             widget::text::title2(fl!("no-devices-found")),
                             widget::text::body(fl!("no-devices-found-hint")),
                             widget::button::custom(
