@@ -74,6 +74,10 @@ pub const fn product_photo_bytes(model: DeviceModel) -> Option<&'static [u8]> {
         DeviceModel::SoundcoreA3005 => Some(include_bytes!("../resources/products/a3005.png")),
         DeviceModel::SoundcoreA3027 => Some(include_bytes!("../resources/products/a3027.png")),
         DeviceModel::SoundcoreA3028 => Some(include_bytes!("../resources/products/a3028.png")),
+        DeviceModel::SoundcoreA3029 => Some(include_bytes!("../resources/products/a3029.png")),
+        DeviceModel::SoundcoreA3030 => Some(include_bytes!("../resources/products/a3030.png")),
+        DeviceModel::SoundcoreA3031 => Some(include_bytes!("../resources/products/a3031.png")),
+        DeviceModel::SoundcoreA3033 => Some(include_bytes!("../resources/products/a3033.png")),
         DeviceModel::SoundcoreA3035 => Some(include_bytes!("../resources/products/a3035.png")),
         DeviceModel::SoundcoreA3040 => Some(include_bytes!("../resources/products/a3040.png")),
         DeviceModel::SoundcoreA3062 => Some(include_bytes!("../resources/products/a3062.png")),
@@ -82,12 +86,19 @@ pub const fn product_photo_bytes(model: DeviceModel) -> Option<&'static [u8]> {
         DeviceModel::SoundcoreA3388 => Some(include_bytes!("../resources/products/a3388.png")),
         DeviceModel::SoundcoreA3876 => Some(include_bytes!("../resources/products/a3876.png")),
         DeviceModel::SoundcoreA3909 => Some(include_bytes!("../resources/products/a3909.png")),
+        DeviceModel::SoundcoreA3926 => Some(include_bytes!("../resources/products/a3926.png")),
+        DeviceModel::SoundcoreA3930 => Some(include_bytes!("../resources/products/a3930.png")),
+        DeviceModel::SoundcoreA3931 => Some(include_bytes!("../resources/products/a3931.png")),
+        DeviceModel::SoundcoreA3933 => Some(include_bytes!("../resources/products/a3933.png")),
         DeviceModel::SoundcoreA3935 => Some(include_bytes!("../resources/products/a3935.png")),
         DeviceModel::SoundcoreA3936 => Some(include_bytes!("../resources/products/a3936.png")),
         DeviceModel::SoundcoreA3939 => Some(include_bytes!("../resources/products/a3939.png")),
+        DeviceModel::SoundcoreA3944 => Some(include_bytes!("../resources/products/a3944.png")),
+        DeviceModel::SoundcoreA3945 => Some(include_bytes!("../resources/products/a3945.png")),
         DeviceModel::SoundcoreA3947 => Some(include_bytes!("../resources/products/a3947.png")),
         DeviceModel::SoundcoreA3948 => Some(include_bytes!("../resources/products/a3948.png")),
         DeviceModel::SoundcoreA3949 => Some(include_bytes!("../resources/products/a3949.png")),
+        DeviceModel::SoundcoreA3951 => Some(include_bytes!("../resources/products/a3951.png")),
         DeviceModel::SoundcoreA3952 => Some(include_bytes!("../resources/products/a3952.png")),
         DeviceModel::SoundcoreA3953 => Some(include_bytes!("../resources/products/a3953.png")),
         DeviceModel::SoundcoreA3954 => Some(include_bytes!("../resources/products/a3954.png")),
@@ -97,9 +108,10 @@ pub const fn product_photo_bytes(model: DeviceModel) -> Option<&'static [u8]> {
         DeviceModel::SoundcoreA3968 => Some(include_bytes!("../resources/products/a3968.png")),
         DeviceModel::SoundcoreD1101 => Some(include_bytes!("../resources/products/d1101.png")),
         DeviceModel::SoundcoreD1202 => Some(include_bytes!("../resources/products/d1202.png")),
+        DeviceModel::SoundcoreD1202C => Some(include_bytes!("../resources/products/d1202c.png")),
         DeviceModel::SoundcoreD1301 => Some(include_bytes!("../resources/products/d1301.png")),
         DeviceModel::SoundcoreD1402 => Some(include_bytes!("../resources/products/d1402.png")),
-        _ => None,
+        DeviceModel::SoundcoreDevelopment => None,
     }
 }
 
@@ -390,6 +402,14 @@ mod tests {
             assert!(!info.summary.is_empty());
             assert!(!info.category.label().is_empty());
             let _ = info.category.icon();
+            if model != DeviceModel::SoundcoreDevelopment {
+                let bytes = product_photo_bytes(model)
+                    .unwrap_or_else(|| panic!("missing product photo for {model:?}"));
+                assert!(
+                    bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+                    "{model:?} product image is not a valid PNG"
+                );
+            }
         }
     }
 }

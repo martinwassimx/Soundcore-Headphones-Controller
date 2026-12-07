@@ -41,13 +41,13 @@ dirs = { workspace = true }
 anyhow = { workspace = true }
 thiserror = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
 toml = { workspace = true }
 itertools = { workspace = true }
 open = { workspace = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-sysinfo = { workspace = true }
-windows = { workspace = true, features = ["Win32_System_Console"] }
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_UI_Controls_Dialogs"] }
 
 [dev-dependencies]
 tempfile = { workspace = true }

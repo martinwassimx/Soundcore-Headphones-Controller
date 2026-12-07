@@ -147,23 +147,57 @@ where
                 let json = value.try_as_str()?;
                 let exported_profiles: Vec<ExportedCustomProfile> = serde_json::from_str(json)
                     .map_err(|err| SettingHandlerError::Other(Box::new(err)))?;
-                let profiles = exported_profiles
-                    .into_iter()
-                    .map(|exported| {
-                        (
-                            exported.name.into_owned(),
-                            exported
-                                .volume_adjustments
-                                .into_iter()
-                                .map(|value| {
-                                    (value * 10u32.pow(FRACTION_DIGITS.into()) as f64).round()
-                                        as i16
-                                })
-                                .collect::<Vec<_>>(),
-                        )
-                    })
-                    .collect();
+                if exported_profiles.is_empty() {
+                    return Err(SettingHandlerError::Other(Box::new(std::io::Error::new(
+                        std::io::ErrorKind::InvalidInput,
+                        "no equalizer profiles found in import data",
+                    ))));
+                }
+                let scale = 10u32.pow(FRACTION_DIGITS.into()) as f64;
+                let mut profiles = Vec::with_capacity(exported_profiles.len());
+                for exported in exported_profiles {
+                    let trimmed = exported.name.trim();
+                    if trimmed.is_empty() {
+                        return Err(SettingHandlerError::Other(Box::new(std::io::Error::new(
+                            std::io::ErrorKind::InvalidInput,
+                            "equalizer profile name cannot be empty",
+                        ))));
+                    }
+                    if exported.volume_adjustments.len() != BANDS {
+                        return Err(SettingHandlerError::Other(Box::new(std::io::Error::new(
+                            std::io::ErrorKind::InvalidInput,
+                            format!(
+                                "profile '{}' has {} bands, expected {}",
+                                trimmed,
+                                exported.volume_adjustments.len(),
+                                BANDS
+                            ),
+                        ))));
+                    }
+                    let mut scaled = Vec::with_capacity(BANDS);
+                    for adj in exported.volume_adjustments {
+                        if !adj.is_finite() {
+                            return Err(SettingHandlerError::Other(Box::new(std::io::Error::new(
+                                std::io::ErrorKind::InvalidInput,
+                                format!("profile '{}' contains non-finite dB value", trimmed),
+                            ))));
+                        }
+                        let val = (adj * scale).round() as i16;
+                        if val < MIN_VOLUME || val > MAX_VOLUME {
+                            return Err(SettingHandlerError::Other(Box::new(std::io::Error::new(
+                                std::io::ErrorKind::InvalidInput,
+                                format!(
+                                    "profile '{}' has out-of-range value ({val}, expected {MIN_VOLUME}..={MAX_VOLUME})",
+                                    trimmed
+                                ),
+                            ))));
+                        }
+                        scaled.push(val);
+                    }
+                    profiles.push((trimmed.to_string(), scaled));
+                }
                 self.profile_store.bulk_upsert(profiles).await?;
+                self.change_notify.send_replace(());
             }
             ImportExportSetting::ExportCustomEqualizerProfiles => {
                 let values = value.try_into_string_vec()?;
@@ -176,5 +210,145 @@ where
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{borrow::Cow, sync::Arc};
+
+    use openscq30_lib_has::Has;
+    use tokio::sync::watch;
+
+    use crate::{
+        api::settings::{Setting, SettingId},
+        devices::{
+            DeviceModel,
+            soundcore::common::{
+                modules::equalizer::custom_equalizer_profile_store::CustomEqualizerProfileStore,
+                settings_manager::SettingHandler, structures::EqualizerConfiguration,
+            },
+        },
+        storage::OpenSCQ30Database,
+    };
+
+    use super::ImportExportSettingHandler;
+
+    struct DummyState {
+        eq: EqualizerConfiguration<1, 8, -120, 120, 1>,
+    }
+
+    impl Has<EqualizerConfiguration<1, 8, -120, 120, 1>> for DummyState {
+        fn get(&self) -> &EqualizerConfiguration<1, 8, -120, 120, 1> {
+            &self.eq
+        }
+
+        fn get_mut(&mut self) -> &mut EqualizerConfiguration<1, 8, -120, 120, 1> {
+            &mut self.eq
+        }
+    }
+
+    async fn make_handler() -> (
+        ImportExportSettingHandler<1, 8, -120, 120, 1>,
+        Arc<CustomEqualizerProfileStore>,
+        DummyState,
+    ) {
+        let db = Arc::new(OpenSCQ30Database::new_in_memory().await.unwrap());
+        let (tx, _rx) = watch::channel(());
+        let store = Arc::new(
+            CustomEqualizerProfileStore::new(db, DeviceModel::SoundcoreA3040, tx.clone()).await,
+        );
+        let handler = ImportExportSettingHandler::new(store.clone(), tx);
+        let state = DummyState {
+            eq: EqualizerConfiguration::default(),
+        };
+        (handler, store, state)
+    }
+
+    fn get_profile(store: &CustomEqualizerProfileStore, name: &str) -> Option<Vec<i16>> {
+        store
+            .subscribe()
+            .borrow()
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.clone())
+    }
+
+    #[tokio::test]
+    async fn import_export_round_trip_and_preserves_existing_on_failure() {
+        let (handler, store, mut state) = make_handler().await;
+
+        let valid_json = r#"[
+            {"name": "Bass Boost", "volumeAdjustments": [4.0, 3.0, 1.5, 0.0, 0.0, 0.5, 1.0, 1.5]},
+            {"name": "Vocal", "volumeAdjustments": [-1.0, -0.5, 1.0, 2.5, 3.0, 2.0, 1.0, 0.0]}
+        ]"#;
+        handler
+            .set(
+                &mut state,
+                &SettingId::ImportCustomEqualizerProfiles,
+                valid_json.into(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(
+            get_profile(&store, "Bass Boost").as_deref(),
+            Some(&[40, 30, 15, 0, 0, 5, 10, 15][..])
+        );
+        assert_eq!(
+            get_profile(&store, "Vocal").as_deref(),
+            Some(&[-10, -5, 10, 25, 30, 20, 10, 0][..])
+        );
+
+        // Failed import (wrong band count) must NOT alter or wipe existing profiles
+        let bad_band_count = r#"[{"name": "Broken", "volumeAdjustments": [1.0, 2.0]}]"#;
+        let err = handler
+            .set(
+                &mut state,
+                &SettingId::ImportCustomEqualizerProfiles,
+                bad_band_count.into(),
+            )
+            .await;
+        assert!(err.is_err());
+        assert!(get_profile(&store, "Broken").is_none());
+        assert_eq!(
+            get_profile(&store, "Bass Boost").as_deref(),
+            Some(&[40, 30, 15, 0, 0, 5, 10, 15][..])
+        );
+
+        // Select both and export
+        handler
+            .set(
+                &mut state,
+                &SettingId::ExportCustomEqualizerProfiles,
+                vec![Cow::from("Bass Boost"), Cow::from("Vocal")].into(),
+            )
+            .await
+            .unwrap();
+        let Setting::Information {
+            translated_value: exported_json,
+            ..
+        } = handler
+            .get(&state, &SettingId::ExportCustomEqualizerProfilesOutput)
+            .unwrap()
+        else {
+            panic!("expected Information setting");
+        };
+        assert!(exported_json.contains("Bass Boost"));
+        assert!(exported_json.contains("Vocal"));
+
+        // Re-import exported JSON cleanly
+        handler
+            .set(
+                &mut state,
+                &SettingId::ImportCustomEqualizerProfiles,
+                Cow::<'static, str>::Owned(exported_json).into(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            get_profile(&store, "Bass Boost").as_deref(),
+            Some(&[40, 30, 15, 0, 0, 5, 10, 15][..])
+        );
     }
 }
