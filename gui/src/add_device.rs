@@ -16,7 +16,7 @@ use tracing::error;
 use crate::{
     fl,
     product_catalog::{self, DeviceCategory},
-    theme,
+    rtl, theme,
 };
 
 pub struct AddDeviceModel {
@@ -207,8 +207,9 @@ impl AddDeviceModel {
                 })
                 .collect::<Vec<Element<'_, Message>>>();
 
+            let rtl = rtl::is_rtl();
             let mut filter_chips = widget::row![
-                widget::button::custom(widget::text::caption("All"))
+                widget::button::custom(widget::text::caption(fl!("all-categories")))
                     .class(theme::category_chip_button(
                         ui_model.selected_category.is_none()
                     ))
@@ -230,14 +231,21 @@ impl AddDeviceModel {
             widget::column![
                 widget::container(
                     widget::column![
-                        widget::row![
-                            widget::text::title2(fl!("select-device-model")).width(Length::Fill),
-                            widget::container(widget::text::caption(format!(
-                                "{model_count} MODELS"
-                            )))
-                            .padding([3, 10])
-                            .class(theme::status_pill(true)),
-                        ]
+                        rtl::dir_row(
+                            vec![
+                                widget::text::title2(fl!("select-device-model"))
+                                    .width(Length::Fill)
+                                    .into(),
+                                widget::container(widget::text::caption(fl!(
+                                    "models-count",
+                                    count = model_count
+                                )))
+                                .padding([3, 10])
+                                .class(theme::status_pill(true))
+                                .into(),
+                            ],
+                            rtl,
+                        )
                         .align_y(alignment::Vertical::Center),
                         widget::search_input(fl!("device-model"), &ui_model.search_query)
                             .id(ui_model.search_widget_id.clone())

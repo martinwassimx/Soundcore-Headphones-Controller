@@ -4023,7 +4023,6 @@ dependencies = [
  "openscq30-lib",
  "rust-embed",
  "serde",
- "serde_json",
  "strum",
  "tempfile",
  "thiserror 2.0.21",
@@ -4031,7 +4030,6 @@ dependencies = [
  "toml 1.2.3+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
- "windows 0.62.2",
 ]
 
 [[package]]

@@ -204,10 +204,16 @@ impl Application for AppModel {
                 .collect(),
             key_binds: key_binds(),
         };
+        let font_load_task = cosmic::iced::font::load(
+            include_bytes!("../resources/fonts/NotoSansArabic.ttf").as_slice(),
+        )
+        .map(|_| cosmic::Action::App(Message::None));
+
         let command = app.update_title();
         (
             app,
             cosmic::Task::batch([
+                font_load_task,
                 command,
                 task.map(Message::DeviceSelectionScreen).map(Into::into),
             ]),
@@ -265,9 +271,11 @@ impl Application for AppModel {
         match self.screen {
             Screen::DeviceSelection(_) => Vec::new(),
             _ => vec![
-                widget::button::icon(widget::icon::from_name("go-previous-symbolic"))
-                    .on_press(Message::BackToDeviceSelection)
-                    .into(),
+                widget::button::icon(widget::icon::from_name(crate::rtl::back_icon(
+                    crate::rtl::is_rtl(),
+                )))
+                .on_press(Message::BackToDeviceSelection)
+                .into(),
             ],
         }
     }
@@ -347,41 +355,59 @@ impl Application for AppModel {
                 ContextDrawerScreen::Settings => Some(
                     cosmic::app::context_drawer::context_drawer(
                         widget::column![
-                            widget::settings::item::builder(fl!("preferred-language"))
-                                .flex_control(widget::dropdown(
-                                    &self.available_language_names,
-                                    Some(
-                                        self.config
-                                            .get()
-                                            .preferred_language
-                                            .as_ref()
-                                            .and_then(|preferred_language| {
-                                                LanguageIdentifier::from_str(preferred_language)
-                                                    .ok()
-                                            })
-                                            .and_then(|preferred_language| {
-                                                self.available_languages
-                                                    .iter()
-                                                    .skip(1)
-                                                    .position(|l| {
-                                                        l.as_ref() == Some(&preferred_language)
+                            widget::container(
+                                widget::column![
+                                    widget::settings::item::builder(fl!("preferred-language"))
+                                        .flex_control(widget::dropdown(
+                                            &self.available_language_names,
+                                            Some(
+                                                self.config
+                                                    .get()
+                                                    .preferred_language
+                                                    .as_ref()
+                                                    .and_then(|preferred_language| {
+                                                        LanguageIdentifier::from_str(
+                                                            preferred_language,
+                                                        )
+                                                        .ok()
                                                     })
-                                                    .map(|index| index + 1)
-                                            })
-                                            .unwrap_or_default(),
-                                    ),
-                                    Message::SetPreferredLanguage,
-                                )),
-                            widget::settings::item::builder(fl!("theme")).flex_control(
-                                widget::dropdown(
-                                    &self.theme_names,
-                                    AppTheme::VARIANTS
-                                        .iter()
-                                        .position(|theme| *theme == self.config.get().theme),
-                                    Message::SetTheme,
-                                )
-                            ),
-                        ],
+                                                    .and_then(|preferred_language| {
+                                                        self.available_languages
+                                                            .iter()
+                                                            .skip(1)
+                                                            .position(|l| {
+                                                                l.as_ref()
+                                                                    == Some(&preferred_language)
+                                                            })
+                                                            .map(|index| index + 1)
+                                                    })
+                                                    .unwrap_or_default(),
+                                            ),
+                                            Message::SetPreferredLanguage,
+                                        )),
+                                    widget::text::caption(fl!("restart-not-required-hint")),
+                                ]
+                                .spacing(6),
+                            )
+                            .padding([12, 14])
+                            .width(Length::Fill)
+                            .class(crate::theme::glass_card()),
+                            widget::container(
+                                widget::settings::item::builder(fl!("theme")).flex_control(
+                                    widget::dropdown(
+                                        &self.theme_names,
+                                        AppTheme::VARIANTS
+                                            .iter()
+                                            .position(|theme| *theme == self.config.get().theme),
+                                        Message::SetTheme,
+                                    )
+                                ),
+                            )
+                            .padding([12, 14])
+                            .width(Length::Fill)
+                            .class(crate::theme::glass_card()),
+                        ]
+                        .spacing(12),
                         Message::CloseContextDrawer,
                     )
                     .title(fl!("settings")),
@@ -607,13 +633,49 @@ impl Application for AppModel {
             }
             Message::ToggleSettings => self.toggle_settings(),
             Message::SetPreferredLanguage(language_index) => {
+                let selected_lang = self.available_languages[language_index].clone();
                 let result_receiver = self.config.modify(|inner| {
-                    inner.preferred_language = self.available_languages[language_index]
-                        .as_ref()
-                        .map(ToString::to_string);
+                    inner.preferred_language = selected_lang.as_ref().map(ToString::to_string);
                 });
 
-                return Task::future(handle_config_save_result(result_receiver)).map(Into::into);
+                let mut requested_languages =
+                    i18n_embed::DesktopLanguageRequester::requested_languages();
+                if let Some(lang) = selected_lang {
+                    requested_languages.insert(0, lang);
+                }
+                crate::i18n::init(&requested_languages);
+                openscq30_lib::i18n::init(&requested_languages);
+
+                if let Some(first) = self.available_language_names.first_mut() {
+                    *first = Cow::Owned(fl!("default"));
+                }
+                self.theme_names = AppTheme::VARIANTS
+                    .iter()
+                    .map(|theme| theme.translate())
+                    .collect();
+                self.about = widget::about::About::default()
+                    .name(fl!("openscq30"))
+                    .comments("Ma Soundcore Headphones Controller")
+                    .icon(crate::icons::openscq30())
+                    .version(env!("CARGO_PKG_VERSION"))
+                    .author(env!("CARGO_PKG_AUTHORS"))
+                    .license(env!("CARGO_PKG_LICENSE"))
+                    .links([(env!("CARGO_PKG_REPOSITORY"), env!("CARGO_PKG_REPOSITORY"))]);
+
+                let mut tasks = vec![
+                    self.update_title(),
+                    Task::future(handle_config_save_result(result_receiver)).map(Into::into),
+                ];
+                if let Screen::DeviceSettings(model) = &mut self.screen {
+                    tasks.push(
+                        model
+                            .refresh_translations()
+                            .map(Message::DeviceSettingsScreen)
+                            .map(Into::into),
+                    );
+                }
+
+                return Task::batch(tasks);
             }
             Message::SetTheme(theme_index) => {
                 let result_receiver = self.config.modify(|inner| {

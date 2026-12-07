@@ -8,7 +8,7 @@ use cosmic::{
 use openscq30_i18n::Translate;
 use openscq30_lib::{OpenSCQ30Session, storage::PairedDevice};
 
-use crate::{fl, handle_soft_error, icons, product_catalog, theme, utils::coalesce_result};
+use crate::{fl, handle_soft_error, icons, product_catalog, rtl, theme, utils::coalesce_result};
 
 pub struct DeviceSelectionModel {
     paired_devices: Vec<PairedDevice>,
@@ -55,41 +55,56 @@ impl DeviceSelectionModel {
 
     pub fn view(&self) -> Element<'_, Message> {
         let paired_count = self.paired_devices.len();
+        let rtl = rtl::is_rtl();
 
         widget::responsive(move |size| {
             let hero_header = widget::container(
-                widget::row![
-                    widget::icon::icon(icons::openscq30()).size(54),
-                    widget::column![
-                        widget::row![
-                            widget::text::title2(fl!("openscq30")),
-                            widget::container(widget::text::caption(format!(
-                                "{paired_count} PAIRED"
-                            )))
-                            .padding([3, 10])
-                            .class(theme::status_pill(paired_count > 0)),
+                rtl::dir_row(
+                    vec![
+                        widget::icon::icon(icons::openscq30()).size(54).into(),
+                        widget::column![
+                            rtl::dir_row(
+                                vec![
+                                    widget::text::title2(fl!("openscq30")).into(),
+                                    widget::container(widget::text::caption(fl!(
+                                        "paired-count",
+                                        count = paired_count
+                                    )))
+                                    .padding([3, 10])
+                                    .class(theme::status_pill(paired_count > 0))
+                                    .into(),
+                                ],
+                                rtl,
+                            )
+                            .spacing(10)
+                            .align_y(alignment::Vertical::Center),
+                            widget::text::body(format!(
+                                "Ma Soundcore Headphones Controller • {}",
+                                fl!("select-device")
+                            )),
                         ]
-                        .spacing(10)
-                        .align_y(alignment::Vertical::Center),
-                        widget::text::body(format!(
-                            "Ma Soundcore Headphones Controller • {}",
-                            fl!("select-device")
-                        )),
-                    ]
-                    .spacing(4)
-                    .width(Length::Fill),
-                    widget::button::custom(
-                        widget::row![
-                            widget::icon::from_name("list-add-symbolic").size(16),
-                            widget::text::body(fl!("add-device")),
-                        ]
-                        .spacing(8)
-                        .align_y(alignment::Vertical::Center),
-                    )
-                    .class(theme::primary_glow_button())
-                    .padding([11, 20])
-                    .on_press(Message::AddDevice),
-                ]
+                        .spacing(4)
+                        .align_x(rtl::align_start(rtl))
+                        .width(Length::Fill)
+                        .into(),
+                        widget::button::custom(
+                            rtl::dir_row(
+                                vec![
+                                    widget::icon::from_name("list-add-symbolic").size(16).into(),
+                                    widget::text::body(fl!("add-device")).into(),
+                                ],
+                                rtl,
+                            )
+                            .spacing(8)
+                            .align_y(alignment::Vertical::Center),
+                        )
+                        .class(theme::primary_glow_button())
+                        .padding([11, 20])
+                        .on_press(Message::AddDevice)
+                        .into(),
+                    ],
+                    rtl,
+                )
                 .spacing(18)
                 .align_y(alignment::Vertical::Center),
             )
@@ -220,33 +235,46 @@ impl DeviceSelectionModel {
             );
         }
 
+        let rtl = rtl::is_rtl();
         let details = widget::column![
             badges,
             widget::text::title2(device.model.translate()),
             widget::text::body(info.summary),
             widget::text::caption(format!("MAC  {}", device.mac_address)),
-            widget::row![
-                widget::button::custom(
-                    widget::row![
-                        widget::icon::from_name("audio-headphones-symbolic").size(16),
-                        widget::text::body(fl!("connect")),
-                    ]
-                    .spacing(8)
-                    .align_y(alignment::Vertical::Center),
-                )
-                .class(theme::primary_glow_button())
-                .padding([11, 22])
-                .on_press(Message::ConnectToDevice(index)),
-                widget::button::destructive(fl!("remove")).on_press(Message::RemoveDevice(index)),
-            ]
+            rtl::dir_row(
+                vec![
+                    widget::button::custom(
+                        rtl::dir_row(
+                            vec![
+                                widget::icon::from_name("audio-headphones-symbolic")
+                                    .size(16)
+                                    .into(),
+                                widget::text::body(fl!("connect")).into(),
+                            ],
+                            rtl,
+                        )
+                        .spacing(8)
+                        .align_y(alignment::Vertical::Center),
+                    )
+                    .class(theme::primary_glow_button())
+                    .padding([11, 22])
+                    .on_press(Message::ConnectToDevice(index))
+                    .into(),
+                    widget::button::destructive(fl!("remove"))
+                        .on_press(Message::RemoveDevice(index))
+                        .into(),
+                ],
+                rtl,
+            )
             .spacing(10)
             .align_y(alignment::Vertical::Center),
         ]
         .spacing(8)
+        .align_x(rtl::align_start(rtl))
         .width(Length::Fill);
 
         let content: Element<'_, Message> = if width >= 580.0 {
-            widget::row![visual, details]
+            rtl::dir_row(vec![visual.into(), details.into()], rtl)
                 .spacing(24)
                 .align_y(alignment::Vertical::Center)
                 .into()
@@ -289,25 +317,33 @@ impl DeviceSelectionModel {
             );
         }
 
-        widget::row![
-            stage,
-            widget::column![
-                widget::text::title4(device.model.translate()),
-                widget::text::caption(format!("{}", device.mac_address)),
-                badges,
-            ]
-            .spacing(5)
-            .width(Length::Fill),
-            widget::column![
-                widget::button::custom(widget::text::body(fl!("connect")))
-                    .class(theme::primary_glow_button())
-                    .padding([8, 16])
-                    .on_press(Message::ConnectToDevice(index)),
-                widget::button::destructive(fl!("remove")).on_press(Message::RemoveDevice(index)),
-            ]
-            .spacing(6)
-            .align_x(alignment::Horizontal::Right),
-        ]
+        let rtl = rtl::is_rtl();
+        rtl::dir_row(
+            vec![
+                stage.into(),
+                widget::column![
+                    widget::text::title4(device.model.translate()),
+                    widget::text::caption(format!("{}", device.mac_address)),
+                    badges,
+                ]
+                .spacing(5)
+                .align_x(rtl::align_start(rtl))
+                .width(Length::Fill)
+                .into(),
+                widget::column![
+                    widget::button::custom(widget::text::body(fl!("connect")))
+                        .class(theme::primary_glow_button())
+                        .padding([8, 16])
+                        .on_press(Message::ConnectToDevice(index)),
+                    widget::button::destructive(fl!("remove"))
+                        .on_press(Message::RemoveDevice(index)),
+                ]
+                .spacing(6)
+                .align_x(rtl::align_end(rtl))
+                .into(),
+            ],
+            rtl,
+        )
         .spacing(14)
         .align_y(alignment::Vertical::Center)
         .apply(widget::container)

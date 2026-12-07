@@ -7,7 +7,7 @@ use cosmic::{
 };
 use openscq30_lib::settings::Select;
 
-use crate::{device_settings::labeled_setting_row, fl, theme};
+use crate::{device_settings::labeled_setting_row, fl, rtl, theme};
 
 fn mode_accent(option: &str, index: usize) -> (Color, &'static str) {
     let lower = option.to_ascii_lowercase();
@@ -41,6 +41,7 @@ pub fn mode_selector_cards<'a, M>(
 where
     M: Clone + 'static,
 {
+    let rtl = rtl::is_rtl();
     let tiles: Vec<Element<'a, M>> = setting
         .options
         .iter()
@@ -54,21 +55,26 @@ where
 
             widget::button::custom(
                 widget::column![
-                    widget::row![
-                        widget::icon::from_name(icon_name).size(22),
-                        widget::space::horizontal().width(Length::Fill),
-                        widget::container(widget::text::caption(if is_active {
-                            "ACTIVE"
-                        } else {
-                            "SELECT"
-                        }))
-                        .padding([2, 8])
-                        .class(theme::status_pill(is_active)),
-                    ]
+                    rtl::dir_row(
+                        vec![
+                            widget::icon::from_name(icon_name).size(22).into(),
+                            widget::space::horizontal().width(Length::Fill).into(),
+                            widget::container(widget::text::caption(if is_active {
+                                fl!("active-badge")
+                            } else {
+                                fl!("select-badge")
+                            }))
+                            .padding([2, 8])
+                            .class(theme::status_pill(is_active))
+                            .into(),
+                        ],
+                        rtl,
+                    )
                     .align_y(alignment::Vertical::Center),
                     widget::text::title4(label.as_str()),
                 ]
                 .spacing(10)
+                .align_x(rtl::align_start(rtl))
                 .width(Length::Fill),
             )
             .class(theme::mode_selector_button(is_active, accent))
@@ -102,12 +108,16 @@ where
     }
 
     widget::column![
-        widget::row![
-            widget::text::heading(name).width(Length::Fill),
-            widget::container(widget::text::caption(format!("{count} MODES")))
-                .padding([2, 8])
-                .class(theme::status_pill(false)),
-        ]
+        rtl::dir_row(
+            vec![
+                widget::text::heading(name).width(Length::Fill).into(),
+                widget::container(widget::text::caption(fl!("modes-count", count = count)))
+                    .padding([2, 8])
+                    .class(theme::status_pill(false))
+                    .into(),
+            ],
+            rtl,
+        )
         .align_y(alignment::Vertical::Center),
         grid,
     ]

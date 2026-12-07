@@ -25,9 +25,9 @@ use tracing::{Instrument, debug};
 
 use crate::{
     app::DebugOpenSCQ30Device,
-    eq_import_export, equalizer_line, fl, handle_soft_error,
+    eq_sharing, equalizer_line, fl, handle_soft_error,
     openscq30_v1_migration::{self, LegacyEqualizerProfile},
-    product_catalog, theme, throttle,
+    product_catalog, rtl, theme, throttle,
     utils::coalesce_result,
 };
 
@@ -58,13 +58,13 @@ pub enum Message {
     SetTimePm(SettingId, bool),
     RefreshTimeTwelveHour(SettingId),
     TickAnimation,
-    PickImportFile,
-    ImportFileChosen(Option<PathBuf>),
-    ImportCompleted(String, usize),
-    PickExportFile,
-    ExportFileChosen(Option<PathBuf>),
-    ExportCompleted(String, usize),
-    ImportExportFailed(String),
+    CopyCurrentEqCode,
+    SetEqShareInput(String),
+    PasteEqCodeFromClipboard,
+    EqCodePasted(Option<String>),
+    ValidateEqCode,
+    ClearEqCode,
+    ApplyDecodedEqCode,
 }
 
 impl From<quick_presets::Message> for Message {
@@ -99,9 +99,10 @@ pub struct DeviceSettingsModel {
     throttle: throttle::Throttle,
     key_binds: HashMap<KeyBind, KeyBindAction>,
     eq_anim_values: HashMap<SettingId, Vec<f32>>,
-    import_export_status: Option<(bool, String)>,
-    last_import_filename: Option<String>,
-    last_export_filename: Option<String>,
+    eq_share_input: String,
+    last_copied_eq_code: Option<String>,
+    eq_share_preview: Option<Result<(eq_sharing::DecodedEqCode, Vec<i16>), String>>,
+    eq_share_status: Option<(bool, String)>,
 }
 
 #[derive(Debug)]
@@ -312,6 +313,7 @@ enum Dialog {
     ImportStringConfirm(SettingId, String),
 }
 
+#[derive(Clone, Copy)]
 enum CustomCategory {
     QuickPresets,
     LegacyEqualizerMigration,
@@ -411,9 +413,10 @@ impl DeviceSettingsModel {
             quick_presets_model,
             key_binds: key_binds(),
             eq_anim_values: HashMap::new(),
-            import_export_status: None,
-            last_import_filename: None,
-            last_export_filename: None,
+            eq_share_input: String::new(),
+            last_copied_eq_code: None,
+            eq_share_preview: None,
+            eq_share_status: None,
         };
         let task = Task::batch([
             model.refresh(),
@@ -502,6 +505,47 @@ impl DeviceSettingsModel {
             }
         }
         Task::none()
+    }
+
+    pub fn refresh_translations(&mut self) -> Task<Message> {
+        let active_category = self.nav_model.active_data::<CategoryId>().copied();
+        let active_custom = self.nav_model.active_data::<CustomCategory>().copied();
+
+        let mut nav_model = nav_bar::Model::default();
+        for category in self.device.categories() {
+            let item = nav_model.insert().text(category.translate()).data(category);
+            if Some(category) == active_category {
+                let id = item.id();
+                nav_model.activate(id);
+            }
+        }
+        let qp_item = nav_model
+            .insert()
+            .text(fl!("quick-presets"))
+            .data(CustomCategory::QuickPresets);
+        if matches!(active_custom, Some(CustomCategory::QuickPresets)) {
+            let id = qp_item.id();
+            nav_model.activate(id);
+        }
+        if self.legacy_equalizer_migration.is_some() {
+            let lm_item = nav_model
+                .insert()
+                .text(fl!("legacy-equalizer-profile-migration"))
+                .data(CustomCategory::LegacyEqualizerMigration);
+            if matches!(
+                active_custom,
+                Some(CustomCategory::LegacyEqualizerMigration)
+            ) {
+                let id = lm_item.id();
+                nav_model.activate(id);
+            }
+        }
+        self.nav_model = nav_model;
+
+        for state in self.settings.values_mut() {
+            state.translated_name = state.setting_id.translate();
+        }
+        self.refresh_settings()
     }
 
     pub fn is_animating(&self) -> bool {
@@ -600,38 +644,54 @@ impl DeviceSettingsModel {
         let connection_status = *self.device.connection_status().borrow();
         let is_connected = matches!(connection_status, ConnectionStatus::Connected);
 
+        let rtl = rtl::is_rtl();
         let device_banner = widget::container(
-            widget::row![
-                widget::container(product_catalog::product_visual(self.device.model(), 60.0))
-                    .width(Length::Fixed(72.0))
-                    .height(Length::Fixed(72.0))
-                    .center(Length::Fixed(72.0))
-                    .class(theme::product_stage()),
-                widget::column![
-                    widget::text::title2(self.device.model().translate()),
-                    widget::row![
-                        widget::container(widget::text::caption(info.model_code))
-                            .padding([3, 10])
-                            .class(theme::accent_pill(theme::CYAN_ACCENT)),
-                        widget::container(widget::text::caption(info.category.short_label()))
-                            .padding([3, 10])
-                            .class(theme::status_pill(false)),
-                        widget::container(widget::text::caption(if is_connected {
-                            fl!("active")
-                        } else {
-                            fl!("none")
-                        }))
-                        .padding([3, 10])
-                        .class(theme::status_pill(is_connected)),
+            rtl::dir_row(
+                vec![
+                    widget::container(product_catalog::product_visual(self.device.model(), 60.0))
+                        .width(Length::Fixed(72.0))
+                        .height(Length::Fixed(72.0))
+                        .center(Length::Fixed(72.0))
+                        .class(theme::product_stage())
+                        .into(),
+                    widget::column![
+                        widget::text::title2(self.device.model().translate()),
+                        rtl::dir_row(
+                            vec![
+                                widget::container(widget::text::caption(info.model_code))
+                                    .padding([3, 10])
+                                    .class(theme::accent_pill(theme::CYAN_ACCENT))
+                                    .into(),
+                                widget::container(widget::text::caption(
+                                    info.category.short_label()
+                                ))
+                                .padding([3, 10])
+                                .class(theme::status_pill(false))
+                                .into(),
+                                widget::container(widget::text::caption(if is_connected {
+                                    fl!("active")
+                                } else {
+                                    fl!("none")
+                                }))
+                                .padding([3, 10])
+                                .class(theme::status_pill(is_connected))
+                                .into(),
+                            ],
+                            rtl,
+                        )
+                        .spacing(6),
                     ]
-                    .spacing(6),
-                ]
-                .spacing(6)
-                .width(Length::Fill),
-                widget::button::standard(fl!("device-list"))
-                    .leading_icon(widget::icon::from_name("go-previous-symbolic"))
-                    .on_press(Message::Disconnect),
-            ]
+                    .spacing(6)
+                    .align_x(rtl::align_start(rtl))
+                    .width(Length::Fill)
+                    .into(),
+                    widget::button::standard(fl!("device-list"))
+                        .leading_icon(widget::icon::from_name(rtl::back_icon(rtl)))
+                        .on_press(Message::Disconnect)
+                        .into(),
+                ],
+                rtl,
+            )
             .spacing(16)
             .align_y(cosmic::iced::alignment::Vertical::Center),
         )
@@ -664,17 +724,60 @@ impl DeviceSettingsModel {
             .into()
     }
 
+    fn current_live_equalizer(&self) -> Option<(settings::Equalizer, Vec<i16>)> {
+        if let Some(SettingUiState {
+            variant_state: SettingVariantUiState::Equalizer { setting, value, .. },
+            ..
+        }) = self.settings.get(&SettingId::VolumeAdjustments)
+        {
+            return Some((setting.clone(), value.clone()));
+        }
+        if let Some(Setting::Equalizer {
+            setting,
+            read_only: _,
+            value,
+        }) = self.throttle.setting(&SettingId::VolumeAdjustments)
+        {
+            return Some((setting, value));
+        }
+        None
+    }
+
+    fn validate_eq_share_code(&mut self) {
+        let trimmed = self.eq_share_input.trim();
+        if trimmed.is_empty() {
+            self.eq_share_preview = None;
+            return;
+        }
+        let decoded = match eq_sharing::decode_eq_code(trimmed) {
+            Ok(d) => d,
+            Err(err) => {
+                self.eq_share_preview = Some(Err(err.to_string()));
+                return;
+            }
+        };
+        let Some((device_eq, _)) = self.current_live_equalizer() else {
+            self.eq_share_preview = Some(Err(fl!("eq-not-available")));
+            return;
+        };
+        match eq_sharing::adapt_to_device(&decoded, &device_eq) {
+            Ok(adapted) => self.eq_share_preview = Some(Ok((decoded, adapted))),
+            Err(err) => self.eq_share_preview = Some(Err(err.to_string())),
+        }
+    }
+
     fn view_equalizer_import_export<'a>(
         &'a self,
-        category_id: &'a CategoryId,
+        _category_id: &'a CategoryId,
     ) -> Element<'a, Message> {
         use cosmic::{Apply, iced::alignment};
 
-        let mut stack = widget::column![widget::text::title3(category_id.translate())]
+        let rtl = rtl::is_rtl();
+        let mut stack = widget::column![widget::text::title3(fl!("eq-sharing-title"))]
             .spacing(16)
             .width(Length::Fill);
 
-        if let Some((is_err, status_msg)) = &self.import_export_status {
+        if let Some((is_err, status_msg)) = &self.eq_share_status {
             let accent = if *is_err {
                 cosmic::iced::Color::from_rgb(0.937, 0.267, 0.267)
             } else {
@@ -687,10 +790,15 @@ impl DeviceSettingsModel {
             };
             stack = stack.push(
                 widget::container(
-                    widget::row![
-                        widget::icon::from_name(icon_name).size(18),
-                        widget::text::body(status_msg.as_str()).width(Length::Fill),
-                    ]
+                    rtl::dir_row(
+                        vec![
+                            widget::icon::from_name(icon_name).size(18).into(),
+                            widget::text::body(status_msg.as_str())
+                                .width(Length::Fill)
+                                .into(),
+                        ],
+                        rtl,
+                    )
                     .spacing(10)
                     .align_y(alignment::Vertical::Center),
                 )
@@ -700,195 +808,240 @@ impl DeviceSettingsModel {
             );
         }
 
-        // Import Card
-        let import_subtitle = self.last_import_filename.as_ref().map_or_else(
-            || "Select a .json equalizer profile file to import custom EQ curves.".to_string(),
-            |name| format!("Last imported file: {name}"),
-        );
-        let import_card = widget::column![
-            widget::row![
-                widget::icon::from_name("document-open-symbolic").size(22),
-                widget::column![
-                    widget::text::title4(SettingId::ImportCustomEqualizerProfiles.translate()),
-                    widget::text::caption(import_subtitle),
-                ]
-                .spacing(3)
-                .width(Length::Fill),
-                widget::container(widget::text::caption("JSON (.json)"))
-                    .padding([3, 10])
-                    .class(theme::status_pill(false)),
-            ]
-            .spacing(12)
-            .align_y(alignment::Vertical::Center),
-            widget::text::caption(
-                "Supported format: JSON array of { \"name\": string, \"volumeAdjustments\": number[] } (existing profiles with matching names are updated)."
-            ),
-            widget::row![
-                widget::button::custom(
-                    widget::row![
-                        widget::icon::from_name("document-open-symbolic").size(16),
-                        widget::text::body("Import from File..."),
-                    ]
-                    .spacing(8)
-                    .align_y(alignment::Vertical::Center),
-                )
-                .class(theme::primary_glow_button())
-                .padding([10, 20])
-                .on_press(Message::PickImportFile),
-            ],
-        ]
-        .spacing(12)
-        .apply(widget::container)
-        .padding([18, 20])
-        .width(Length::Fill)
-        .class(theme::studio_panel());
-        stack = stack.push(import_card);
+        let live_eq = self.current_live_equalizer();
 
-        // Export Card
-        let export_state = self
-            .settings
-            .get(&SettingId::ExportCustomEqualizerProfiles)
-            .and_then(|s| match &s.variant_state {
-                SettingVariantUiState::MultiSelect { setting, values } => Some((setting, values)),
-                _ => None,
-            });
+        // Card 1: Copy Current EQ
+        let copy_card = if let Some((eq_setting, eq_values)) = &live_eq {
+            let band_summary = eq_values
+                .iter()
+                .map(|&v| {
+                    let s = equalizer_line::format_db(v, eq_setting.fraction_digits);
+                    if v > 0 { format!("+{s}") } else { s }
+                })
+                .collect::<Vec<_>>()
+                .join("  •  ");
 
-        let export_card = if let Some((setting, selected_values)) = export_state {
-            if setting.options.is_empty() {
-                widget::column![
-                    widget::row![
-                        widget::icon::from_name("document-save-symbolic").size(22),
-                        widget::text::title4(SettingId::ExportCustomEqualizerProfiles.translate())
-                            .width(Length::Fill),
-                        widget::container(widget::text::caption("0 PROFILES"))
-                            .padding([3, 10])
-                            .class(theme::status_pill(false)),
-                    ]
-                    .spacing(12)
-                    .align_y(alignment::Vertical::Center),
-                    widget::text::body(
-                        "No custom equalizer profiles saved yet. Create a custom profile on the Equalizer screen first."
-                    ),
-                ]
-                .spacing(12)
-                .apply(widget::container)
-                .padding([18, 20])
-                .width(Length::Fill)
-                .class(theme::glass_card())
-            } else {
-                let total_count = setting.options.len();
-                let selected_count = selected_values.len();
-                let export_btn_label = if selected_count == 0 {
-                    format!("Export All ({total_count}) to File...")
-                } else {
-                    format!("Export Selected ({selected_count}) to File...")
-                };
-
-                let mut profile_chips = widget::column![].spacing(8).width(Length::Fill);
-                for (opt, localized) in setting.options.iter().zip(setting.localized_options.iter())
-                {
-                    let is_selected = selected_values.contains(opt);
-                    let mut next_values = selected_values.clone();
-                    if is_selected {
-                        next_values.retain(|v| v != opt);
-                    } else {
-                        next_values.push(opt.clone());
-                    }
-                    profile_chips = profile_chips.push(
-                        widget::button::custom(
-                            widget::row![
-                                widget::icon::from_name(if is_selected {
-                                    "checkbox-checked-symbolic"
-                                } else {
-                                    "checkbox-symbolic"
-                                })
-                                .size(16),
-                                widget::text::body(localized.as_str()).width(Length::Fill),
-                                widget::container(widget::text::caption(if is_selected {
-                                    "INCLUDED"
-                                } else {
-                                    "OPTIONAL"
-                                }))
-                                .padding([2, 8])
-                                .class(theme::status_pill(is_selected)),
-                            ]
-                            .spacing(10)
-                            .align_y(alignment::Vertical::Center),
-                        )
-                        .class(theme::mode_selector_button(is_selected, theme::CYAN_ACCENT))
-                        .padding([10, 14])
-                        .width(Length::Fill)
-                        .on_press(Message::SetSetting(
-                            SettingId::ExportCustomEqualizerProfiles,
-                            next_values.into(),
-                        )),
-                    );
-                }
-
-                let all_options = setting.options.to_vec();
-                let export_subtitle = self.last_export_filename.as_ref().map_or_else(
-                    || {
-                        "Choose profiles to export or export all custom profiles as a .json file."
-                            .to_string()
-                    },
-                    |name| format!("Last exported file: {name}"),
-                );
-
-                widget::column![
-                    widget::row![
-                        widget::icon::from_name("document-save-symbolic").size(22),
+            let mut copy_col = widget::column![
+                rtl::dir_row(
+                    vec![
+                        widget::icon::from_name("edit-copy-symbolic")
+                            .size(22)
+                            .into(),
                         widget::column![
-                            widget::text::title4(
-                                SettingId::ExportCustomEqualizerProfiles.translate(),
-                            ),
-                            widget::text::caption(export_subtitle),
+                            widget::text::title4(fl!("eq-sharing-copy-title")),
+                            widget::text::caption(fl!("eq-sharing-copy-desc")),
                         ]
                         .spacing(3)
-                        .width(Length::Fill),
-                        widget::container(widget::text::caption(format!("{total_count} SAVED")))
+                        .align_x(rtl::align_start(rtl))
+                        .width(Length::Fill)
+                        .into(),
+                        widget::container(widget::text::caption("MAEQ v1"))
                             .padding([3, 10])
-                            .class(theme::status_pill(true)),
-                    ]
-                    .spacing(12)
-                    .align_y(alignment::Vertical::Center),
-                    profile_chips,
-                    widget::row![
+                            .class(theme::accent_pill(theme::CYAN_ACCENT))
+                            .into(),
+                    ],
+                    rtl,
+                )
+                .spacing(12)
+                .align_y(alignment::Vertical::Center),
+                widget::container(widget::text::caption(band_summary))
+                    .padding([8, 12])
+                    .width(Length::Fill)
+                    .class(theme::glass_card()),
+                rtl::dir_row(
+                    vec![
                         widget::button::custom(
-                            widget::row![
-                                widget::icon::from_name("document-save-symbolic").size(16),
-                                widget::text::body(export_btn_label),
-                            ]
+                            rtl::dir_row(
+                                vec![
+                                    widget::icon::from_name("edit-copy-symbolic")
+                                        .size(16)
+                                        .into(),
+                                    widget::text::body(fl!("copy-current-eq")).into(),
+                                ],
+                                rtl,
+                            )
                             .spacing(8)
                             .align_y(alignment::Vertical::Center),
                         )
                         .class(theme::primary_glow_button())
-                        .padding([10, 20])
-                        .on_press(Message::PickExportFile),
-                        widget::button::standard("Select All").on_press(Message::SetSetting(
-                            SettingId::ExportCustomEqualizerProfiles,
-                            all_options.into(),
-                        )),
-                        widget::button::standard("Clear").on_press(Message::SetSetting(
-                            SettingId::ExportCustomEqualizerProfiles,
-                            Vec::<Cow<'static, str>>::new().into(),
-                        )),
-                    ]
-                    .spacing(10)
-                    .align_y(alignment::Vertical::Center),
-                ]
-                .spacing(12)
+                        .padding([11, 22])
+                        .on_press(Message::CopyCurrentEqCode)
+                        .into(),
+                    ],
+                    rtl,
+                ),
+            ]
+            .spacing(12);
+
+            if let Some(code) = &self.last_copied_eq_code {
+                copy_col = copy_col.push(
+                    widget::container(widget::text::monotext(code.as_str()))
+                        .padding([10, 14])
+                        .width(Length::Fill)
+                        .class(theme::glass_card()),
+                );
+            }
+
+            copy_col
                 .apply(widget::container)
                 .padding([18, 20])
                 .width(Length::Fill)
-                .class(theme::studio_panel())
-            }
+                .class(theme::showcase_card())
         } else {
-            widget::container(widget::text::body("Export not available for this device."))
+            widget::container(widget::text::body(fl!("eq-not-available")))
                 .padding(18)
                 .width(Length::Fill)
                 .class(theme::glass_card())
         };
-        stack = stack.push(export_card);
+        stack = stack.push(copy_card);
+
+        // Card 2: Apply EQ Code
+        let mut apply_col = widget::column![
+            rtl::dir_row(
+                vec![
+                    widget::icon::from_name("edit-paste-symbolic")
+                        .size(22)
+                        .into(),
+                    widget::column![
+                        widget::text::title4(fl!("eq-sharing-apply-title")),
+                        widget::text::caption(fl!("eq-sharing-apply-desc")),
+                    ]
+                    .spacing(3)
+                    .align_x(rtl::align_start(rtl))
+                    .width(Length::Fill)
+                    .into(),
+                ],
+                rtl,
+            )
+            .spacing(12)
+            .align_y(alignment::Vertical::Center),
+            widget::text_input(fl!("eq-code-placeholder"), &self.eq_share_input)
+                .on_input(Message::SetEqShareInput)
+                .on_submit(|_| Message::ValidateEqCode)
+                .width(Length::Fill),
+            rtl::dir_row(
+                vec![
+                    widget::button::standard(fl!("paste-from-clipboard"))
+                        .leading_icon(widget::icon::from_name("edit-paste-symbolic"))
+                        .on_press(Message::PasteEqCodeFromClipboard)
+                        .into(),
+                    widget::button::standard(fl!("validate"))
+                        .on_press(Message::ValidateEqCode)
+                        .into(),
+                    widget::button::standard(fl!("clear"))
+                        .on_press(Message::ClearEqCode)
+                        .into(),
+                ],
+                rtl,
+            )
+            .spacing(10)
+            .align_y(alignment::Vertical::Center),
+        ]
+        .spacing(12);
+
+        if let Some(preview_res) = &self.eq_share_preview {
+            match preview_res {
+                Ok((decoded, adapted)) => {
+                    if let Some((eq_setting, _)) = &live_eq {
+                        let preview_eq = settings::Equalizer {
+                            band_hz: Cow::Owned(decoded.band_hz.clone()),
+                            fraction_digits: eq_setting.fraction_digits,
+                            min: eq_setting.min,
+                            max: eq_setting.max,
+                        };
+                        let preview_pills = adapted
+                            .iter()
+                            .zip(decoded.band_hz.iter())
+                            .map(|(&val, &hz)| {
+                                let db_str =
+                                    equalizer_line::format_db(val, eq_setting.fraction_digits);
+                                let db_lbl = if val > 0 {
+                                    format!("+{db_str}")
+                                } else {
+                                    db_str
+                                };
+                                widget::container(widget::text::caption(format!(
+                                    "{hz}Hz: {db_lbl}"
+                                )))
+                                .padding([3, 8])
+                                .class(theme::status_pill(val != 0))
+                                .into()
+                            })
+                            .collect::<Vec<Element<'_, Message>>>();
+
+                        apply_col = apply_col.push(
+                            widget::column![
+                                rtl::dir_row(
+                                    vec![
+                                        widget::text::heading(fl!("eq-preview-title"))
+                                            .width(Length::Fill)
+                                            .into(),
+                                        widget::container(widget::text::caption(fl!(
+                                            "eq-compatible-badge"
+                                        )))
+                                        .padding([3, 10])
+                                        .class(theme::accent_pill(theme::SUCCESS_GREEN))
+                                        .into(),
+                                    ],
+                                    rtl,
+                                )
+                                .align_y(alignment::Vertical::Center),
+                                widget::canvas(equalizer_line::EqualizerLine::from_setting(
+                                    &preview_eq,
+                                    adapted.clone(),
+                                ))
+                                .width(Length::Fill)
+                                .height(Length::Fixed(140.0)),
+                                widget::scrollable(widget::row(preview_pills).spacing(6))
+                                    .direction(
+                                        cosmic::iced::widget::scrollable::Direction::Horizontal(
+                                            cosmic::iced::widget::scrollable::Scrollbar::hidden(),
+                                        ),
+                                    ),
+                                widget::button::custom(
+                                    rtl::dir_row(
+                                        vec![
+                                            widget::icon::from_name("audio-headphones-symbolic")
+                                                .size(16)
+                                                .into(),
+                                            widget::text::body(fl!("apply-to-headphones")).into(),
+                                        ],
+                                        rtl,
+                                    )
+                                    .spacing(8)
+                                    .align_y(alignment::Vertical::Center),
+                                )
+                                .class(theme::primary_glow_button())
+                                .padding([11, 22])
+                                .on_press(Message::ApplyDecodedEqCode),
+                            ]
+                            .spacing(12)
+                            .apply(widget::container)
+                            .padding(14)
+                            .width(Length::Fill)
+                            .class(theme::glass_card()),
+                        );
+                    }
+                }
+                Err(err) => {
+                    apply_col = apply_col.push(
+                        widget::container(widget::text::body(err.as_str()))
+                            .padding([10, 14])
+                            .width(Length::Fill)
+                            .class(theme::accent_pill(cosmic::iced::Color::from_rgb(
+                                0.937, 0.267, 0.267,
+                            ))),
+                    );
+                }
+            }
+        }
+
+        let apply_card = apply_col
+            .apply(widget::container)
+            .padding([18, 20])
+            .width(Length::Fill)
+            .class(theme::studio_panel());
+        stack = stack.push(apply_card);
 
         widget::scrollable(stack.padding([4, 4]))
             .width(Length::Fill)
@@ -1514,114 +1667,59 @@ impl DeviceSettingsModel {
                 Action::None
             }
             Message::Disconnect => Action::Disconnect,
-            Message::PickImportFile => Action::Task(
-                Task::future(eq_import_export::pick_import_file()).map(Message::ImportFileChosen),
-            ),
-            Message::ImportFileChosen(None) => Action::None,
-            Message::ImportFileChosen(Some(path)) => {
-                let device = self.device.clone();
-                Action::Task(Task::future(async move {
-                    let filename = path
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("profiles.json")
-                        .to_string();
-                    let (profiles, canonical_json) =
-                        match eq_import_export::read_profiles_from_file(&path) {
-                            Ok(res) => res,
-                            Err(err) => return Message::ImportExportFailed(err.to_string()),
-                        };
-                    let count = profiles.len();
-                    if let Err(err) = device
-                        .set_setting_values(vec![(
-                            SettingId::ImportCustomEqualizerProfiles,
-                            Cow::from(canonical_json).into(),
-                        )])
-                        .await
-                    {
-                        return Message::ImportExportFailed(format!("{err:#}"));
-                    }
-                    Message::ImportCompleted(filename, count)
-                }))
-            }
-            Message::ImportCompleted(filename, count) => {
-                self.last_import_filename = Some(filename.clone());
-                self.import_export_status = Some((
-                    false,
-                    format!("Imported {count} equalizer profile(s) from {filename}"),
-                ));
-                Action::Task(self.refresh_settings())
-            }
-            Message::PickExportFile => Action::Task(
-                Task::future(async {
-                    eq_import_export::pick_export_file("soundcore-eq-profiles.json").await
-                })
-                .map(Message::ExportFileChosen),
-            ),
-            Message::ExportFileChosen(None) => Action::None,
-            Message::ExportFileChosen(Some(path)) => {
-                let device = self.device.clone();
-                Action::Task(Task::future(async move {
-                    let filename = path
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("soundcore-eq-profiles.json")
-                        .to_string();
-
-                    // If user hasn't checked any specific profile, select all custom profiles before exporting
-                    let mut selected_empty = true;
-                    let mut all_names: Vec<Cow<'static, str>> = Vec::new();
-                    if let Some(Setting::MultiSelect { setting, values }) =
-                        device.setting(&SettingId::ExportCustomEqualizerProfiles)
-                    {
-                        selected_empty = values.is_empty();
-                        all_names = setting.options.to_vec();
-                    }
-                    if all_names.is_empty() {
-                        return Message::ImportExportFailed(
-                            "No custom equalizer profiles available to export".to_string(),
-                        );
-                    }
-                    if selected_empty
-                        && let Err(err) = device
-                            .set_setting_values(vec![(
-                                SettingId::ExportCustomEqualizerProfiles,
-                                all_names.into(),
-                            )])
-                            .await
-                    {
-                        return Message::ImportExportFailed(format!("{err:#}"));
-                    }
-
-                    let json = match device.setting(&SettingId::ExportCustomEqualizerProfilesOutput)
-                    {
-                        Some(Setting::Information {
-                            translated_value, ..
-                        }) => translated_value,
-                        _ => {
-                            return Message::ImportExportFailed(
-                                "Equalizer export is not supported by this device".to_string(),
-                            );
+            Message::CopyCurrentEqCode => {
+                if let Some((setting, values)) = self.current_live_equalizer() {
+                    match eq_sharing::encode_eq_code(&setting, &values) {
+                        Ok(code) => {
+                            self.last_copied_eq_code = Some(code.clone());
+                            self.eq_share_status = Some((false, fl!("eq-code-copied")));
+                            Action::Task(cosmic::iced::clipboard::write(code))
                         }
-                    };
-
-                    match eq_import_export::write_profiles_to_file(&path, &json) {
-                        Ok(count) => Message::ExportCompleted(filename, count),
-                        Err(err) => Message::ImportExportFailed(err.to_string()),
+                        Err(err) => {
+                            self.eq_share_status = Some((true, err.to_string()));
+                            Action::None
+                        }
                     }
-                }))
+                } else {
+                    self.eq_share_status = Some((true, fl!("eq-not-available")));
+                    Action::None
+                }
             }
-            Message::ExportCompleted(filename, count) => {
-                self.last_export_filename = Some(filename.clone());
-                self.import_export_status = Some((
-                    false,
-                    format!("Exported {count} equalizer profile(s) to {filename}"),
-                ));
-                Action::Task(self.refresh_settings())
-            }
-            Message::ImportExportFailed(err) => {
-                self.import_export_status = Some((true, err));
+            Message::SetEqShareInput(input) => {
+                self.eq_share_input = input;
+                self.eq_share_status = None;
+                self.validate_eq_share_code();
                 Action::None
+            }
+            Message::PasteEqCodeFromClipboard => {
+                Action::Task(cosmic::iced::clipboard::read().map(Message::EqCodePasted))
+            }
+            Message::EqCodePasted(maybe_text) => {
+                if let Some(text) = maybe_text {
+                    self.eq_share_input = text.trim().to_string();
+                    self.eq_share_status = None;
+                    self.validate_eq_share_code();
+                }
+                Action::None
+            }
+            Message::ValidateEqCode => {
+                self.validate_eq_share_code();
+                Action::None
+            }
+            Message::ClearEqCode => {
+                self.eq_share_input.clear();
+                self.eq_share_preview = None;
+                self.eq_share_status = None;
+                Action::None
+            }
+            Message::ApplyDecodedEqCode => {
+                if let Some(Ok((_, adapted_values))) = &self.eq_share_preview {
+                    let values = adapted_values.clone();
+                    self.eq_share_status = Some((false, fl!("eq-code-applied")));
+                    self.set_setting(SettingId::VolumeAdjustments, values.into())
+                } else {
+                    Action::None
+                }
             }
         }
     }
