@@ -1,4 +1,11 @@
-use cosmic::widget::icon::{self, Handle};
+use cosmic::{
+    Element,
+    iced::{ContentFit, Length},
+    widget::{
+        self,
+        icon::{self, Handle},
+    },
+};
 use openscq30_lib::DeviceModel;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,6 +19,14 @@ pub enum DeviceCategory {
 }
 
 impl DeviceCategory {
+    pub const FILTER_CATEGORIES: [Self; 5] = [
+        Self::OverEarHeadphones,
+        Self::TrueWirelessEarbuds,
+        Self::OpenEarAudio,
+        Self::PortableSpeaker,
+        Self::SleepEarbuds,
+    ];
+
     pub const fn label(self) -> &'static str {
         match self {
             Self::OverEarHeadphones => "Over-Ear Headphones",
@@ -20,6 +35,17 @@ impl DeviceCategory {
             Self::PortableSpeaker => "Portable Speaker",
             Self::SleepEarbuds => "Sleep Earbuds",
             Self::Development => "Developer Diagnostic",
+        }
+    }
+
+    pub const fn short_label(self) -> &'static str {
+        match self {
+            Self::OverEarHeadphones => "Over-Ear",
+            Self::TrueWirelessEarbuds => "Earbuds",
+            Self::OpenEarAudio => "Open-Ear",
+            Self::PortableSpeaker => "Speakers",
+            Self::SleepEarbuds => "Sleep",
+            Self::Development => "Dev",
         }
     }
 
@@ -40,6 +66,56 @@ pub struct ProductInfo {
     pub model_code: &'static str,
     pub category: DeviceCategory,
     pub summary: &'static str,
+}
+
+pub const fn product_photo_bytes(model: DeviceModel) -> Option<&'static [u8]> {
+    match model {
+        DeviceModel::SoundcoreA3004 => Some(include_bytes!("../resources/products/a3004.png")),
+        DeviceModel::SoundcoreA3005 => Some(include_bytes!("../resources/products/a3005.png")),
+        DeviceModel::SoundcoreA3027 => Some(include_bytes!("../resources/products/a3027.png")),
+        DeviceModel::SoundcoreA3028 => Some(include_bytes!("../resources/products/a3028.png")),
+        DeviceModel::SoundcoreA3035 => Some(include_bytes!("../resources/products/a3035.png")),
+        DeviceModel::SoundcoreA3040 => Some(include_bytes!("../resources/products/a3040.png")),
+        DeviceModel::SoundcoreA3062 => Some(include_bytes!("../resources/products/a3062.png")),
+        DeviceModel::SoundcoreA3116 => Some(include_bytes!("../resources/products/a3116.png")),
+        DeviceModel::SoundcoreA3330 => Some(include_bytes!("../resources/products/a3330.png")),
+        DeviceModel::SoundcoreA3388 => Some(include_bytes!("../resources/products/a3388.png")),
+        DeviceModel::SoundcoreA3876 => Some(include_bytes!("../resources/products/a3876.png")),
+        DeviceModel::SoundcoreA3909 => Some(include_bytes!("../resources/products/a3909.png")),
+        DeviceModel::SoundcoreA3935 => Some(include_bytes!("../resources/products/a3935.png")),
+        DeviceModel::SoundcoreA3936 => Some(include_bytes!("../resources/products/a3936.png")),
+        DeviceModel::SoundcoreA3939 => Some(include_bytes!("../resources/products/a3939.png")),
+        DeviceModel::SoundcoreA3947 => Some(include_bytes!("../resources/products/a3947.png")),
+        DeviceModel::SoundcoreA3948 => Some(include_bytes!("../resources/products/a3948.png")),
+        DeviceModel::SoundcoreA3949 => Some(include_bytes!("../resources/products/a3949.png")),
+        DeviceModel::SoundcoreA3952 => Some(include_bytes!("../resources/products/a3952.png")),
+        DeviceModel::SoundcoreA3953 => Some(include_bytes!("../resources/products/a3953.png")),
+        DeviceModel::SoundcoreA3954 => Some(include_bytes!("../resources/products/a3954.png")),
+        DeviceModel::SoundcoreA3955 => Some(include_bytes!("../resources/products/a3955.png")),
+        DeviceModel::SoundcoreA3957 => Some(include_bytes!("../resources/products/a3957.png")),
+        DeviceModel::SoundcoreA3959 => Some(include_bytes!("../resources/products/a3959.png")),
+        DeviceModel::SoundcoreA3968 => Some(include_bytes!("../resources/products/a3968.png")),
+        DeviceModel::SoundcoreD1101 => Some(include_bytes!("../resources/products/d1101.png")),
+        DeviceModel::SoundcoreD1202 => Some(include_bytes!("../resources/products/d1202.png")),
+        DeviceModel::SoundcoreD1301 => Some(include_bytes!("../resources/products/d1301.png")),
+        DeviceModel::SoundcoreD1402 => Some(include_bytes!("../resources/products/d1402.png")),
+        _ => None,
+    }
+}
+
+pub fn product_visual<'a, M: 'a>(model: DeviceModel, size: f32) -> Element<'a, M> {
+    if let Some(bytes) = product_photo_bytes(model) {
+        widget::image(widget::image::Handle::from_bytes(bytes))
+            .width(Length::Fixed(size))
+            .height(Length::Fixed(size))
+            .content_fit(ContentFit::Contain)
+            .into()
+    } else {
+        let info = product_info(model);
+        widget::icon::icon(info.category.icon())
+            .size((size * 0.78).round() as u16)
+            .into()
+    }
 }
 
 pub const fn product_info(model: DeviceModel) -> ProductInfo {

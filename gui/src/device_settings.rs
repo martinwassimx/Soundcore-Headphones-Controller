@@ -57,6 +57,7 @@ pub enum Message {
     SetTimeMinute(SettingId, String),
     SetTimePm(SettingId, bool),
     RefreshTimeTwelveHour(SettingId),
+    TickAnimation,
 }
 
 impl From<quick_presets::Message> for Message {
@@ -90,6 +91,7 @@ pub struct DeviceSettingsModel {
     quick_presets_model: quick_presets::QuickPresetsModel,
     throttle: throttle::Throttle,
     key_binds: HashMap<KeyBind, KeyBindAction>,
+    eq_anim_values: HashMap<SettingId, Vec<f32>>,
 }
 
 #[derive(Debug)]
@@ -398,6 +400,7 @@ impl DeviceSettingsModel {
             legacy_equalizer_migration: None,
             quick_presets_model,
             key_binds: key_binds(),
+            eq_anim_values: HashMap::new(),
         };
         let task = Task::batch([
             model.refresh(),
@@ -472,8 +475,38 @@ impl DeviceSettingsModel {
                     }
                 }
             }
+            for (setting_id, ui_state) in &self.settings {
+                if let SettingVariantUiState::Equalizer { value, .. } = &ui_state.variant_state {
+                    self.eq_anim_values
+                        .entry(*setting_id)
+                        .and_modify(|anim| {
+                            if anim.len() != value.len() {
+                                *anim = value.iter().map(|&v| f32::from(v)).collect();
+                            }
+                        })
+                        .or_insert_with(|| value.iter().map(|&v| f32::from(v)).collect());
+                }
+            }
         }
         Task::none()
+    }
+
+    pub fn is_animating(&self) -> bool {
+        self.eq_anim_values.iter().any(|(id, anim)| {
+            if let Some(SettingUiState {
+                variant_state: SettingVariantUiState::Equalizer { value, .. },
+                ..
+            }) = self.settings.get(id)
+            {
+                anim.len() == value.len()
+                    && anim
+                        .iter()
+                        .zip(value.iter())
+                        .any(|(&a, &t)| (a - f32::from(t)).abs() > 0.05)
+            } else {
+                false
+            }
+        })
     }
 
     pub fn nav_model(&self) -> Option<&nav_bar::Model> {
@@ -556,35 +589,42 @@ impl DeviceSettingsModel {
 
         let device_banner = widget::container(
             widget::row![
-                widget::icon::icon(info.category.icon()).size(42),
+                widget::container(product_catalog::product_visual(self.device.model(), 60.0))
+                    .width(Length::Fixed(72.0))
+                    .height(Length::Fixed(72.0))
+                    .center(Length::Fixed(72.0))
+                    .class(theme::product_stage()),
                 widget::column![
-                    widget::text::title3(self.device.model().translate()),
+                    widget::text::title2(self.device.model().translate()),
                     widget::row![
                         widget::container(widget::text::caption(info.model_code))
-                            .padding([2, 8])
+                            .padding([3, 10])
+                            .class(theme::accent_pill(theme::CYAN_ACCENT)),
+                        widget::container(widget::text::caption(info.category.short_label()))
+                            .padding([3, 10])
                             .class(theme::status_pill(false)),
                         widget::container(widget::text::caption(if is_connected {
                             fl!("active")
                         } else {
                             fl!("none")
                         }))
-                        .padding([2, 8])
+                        .padding([3, 10])
                         .class(theme::status_pill(is_connected)),
                     ]
                     .spacing(6),
                 ]
-                .spacing(4)
+                .spacing(6)
                 .width(Length::Fill),
                 widget::button::standard(fl!("device-list"))
                     .leading_icon(widget::icon::from_name("go-previous-symbolic"))
                     .on_press(Message::Disconnect),
             ]
-            .spacing(12)
+            .spacing(16)
             .align_y(cosmic::iced::alignment::Vertical::Center),
         )
-        .padding([14, 18])
+        .padding([16, 20])
         .width(Length::Fill)
-        .class(theme::hero_banner());
+        .class(theme::showcase_card());
 
         let body: Element<'_, Message> =
             if let Some(custom_category) = self.nav_model.active_data::<CustomCategory>() {
@@ -612,13 +652,93 @@ impl DeviceSettingsModel {
     }
 
     fn view_settings<'a>(&'a self, category_id: &'a CategoryId) -> Element<'a, Message> {
+        if *category_id == CategoryId::DeviceInformation {
+            return widget::responsive(move |size| {
+                let cols = if size.width >= 680.0 { 2 } else { 1 };
+                let mut col = widget::column![widget::text::title3(category_id.translate())]
+                    .spacing(14)
+                    .width(Length::Fill);
+                let mut grid = widget::column![].spacing(12).width(Length::Fill);
+                let owned_cards: Vec<Element<'a, Message>> = self
+                    .settings_order
+                    .iter()
+                    .filter_map(|setting_id| {
+                        let setting_ui_state = self.settings.get(setting_id)?;
+                        match self.view_setting(category_id, setting_ui_state) {
+                            SettingDisplayKind::Single(el) => Some(el),
+                            _ => None,
+                        }
+                    })
+                    .collect();
+                let mut iter = owned_cards.into_iter();
+                loop {
+                    let mut row = widget::row::with_capacity(cols)
+                        .spacing(12)
+                        .width(Length::Fill);
+                    let mut count = 0;
+                    for card in iter.by_ref().take(cols) {
+                        row = row.push(card);
+                        count += 1;
+                    }
+                    if count == 0 {
+                        break;
+                    }
+                    for _ in count..cols {
+                        row = row.push(widget::space::horizontal().width(Length::Fill));
+                    }
+                    grid = grid.push(row);
+                }
+                col = col.push(grid);
+                widget::scrollable(col.padding([4, 4])).into()
+            })
+            .into();
+        }
+
+        if *category_id == CategoryId::SoundModes || *category_id == CategoryId::Equalizer {
+            let mut stack = widget::column![widget::text::title3(category_id.translate())]
+                .spacing(14)
+                .width(Length::Fill);
+            let mut extra_section = widget::settings::section();
+            let mut has_extra = false;
+            for setting_id in &self.settings_order {
+                let Some(setting_ui_state) = self.settings.get(setting_id) else {
+                    tracing::error!("setting id {setting_id} is missing ui state");
+                    continue;
+                };
+                match self.view_setting(category_id, setting_ui_state) {
+                    SettingDisplayKind::Single(element) => {
+                        stack = stack.push(element);
+                    }
+                    SettingDisplayKind::Vec(elements) => {
+                        for el in elements {
+                            stack = stack.push(el);
+                        }
+                    }
+                    SettingDisplayKind::ListButton(list_button) => {
+                        has_extra = true;
+                        extra_section = extra_section.add(list_button);
+                    }
+                    SettingDisplayKind::ListButtonVec(list_buttons) => {
+                        has_extra = true;
+                        extra_section = extra_section.extend(list_buttons);
+                    }
+                }
+            }
+            if has_extra {
+                stack = stack.push(extra_section);
+            }
+            return widget::scrollable(stack.padding([4, 4]))
+                .width(Length::Fill)
+                .into();
+        }
+
         let mut section = widget::settings::section().title(category_id.translate());
         for setting_id in &self.settings_order {
             let Some(setting_ui_state) = self.settings.get(setting_id) else {
                 tracing::error!("setting id {setting_id} is missing ui state");
                 continue;
             };
-            match self.view_setting(setting_ui_state) {
+            match self.view_setting(category_id, setting_ui_state) {
                 SettingDisplayKind::Single(element) => {
                     section = section.add(element);
                 }
@@ -637,7 +757,11 @@ impl DeviceSettingsModel {
         widget::scrollable(section).into()
     }
 
-    fn view_setting<'a>(&'a self, setting: &'a SettingUiState) -> SettingDisplayKind<'a, Message> {
+    fn view_setting<'a>(
+        &'a self,
+        category_id: &'a CategoryId,
+        setting: &'a SettingUiState,
+    ) -> SettingDisplayKind<'a, Message> {
         let setting_id = setting.setting_id;
         let translated_name = Cow::Borrowed(setting.translated_name.as_str());
         match &setting.variant_state {
@@ -654,10 +778,17 @@ impl DeviceSettingsModel {
                 .into()
             }
             SettingVariantUiState::Select { setting, value } => {
-                controls::select(translated_name, setting, value, move |value| {
-                    Message::SetSetting(setting_id, Cow::from(value.to_owned()).into())
-                })
-                .into()
+                if *category_id == CategoryId::SoundModes {
+                    controls::mode_selector_cards(translated_name, setting, value, move |value| {
+                        Message::SetSetting(setting_id, Cow::from(value.to_owned()).into())
+                    })
+                    .into()
+                } else {
+                    controls::select(translated_name, setting, value, move |value| {
+                        Message::SetSetting(setting_id, Cow::from(value.to_owned()).into())
+                    })
+                    .into()
+                }
             }
             SettingVariantUiState::OptionalSelect { setting, value }
             | SettingVariantUiState::PresetEqualizerProfileSelect {
@@ -717,37 +848,53 @@ impl DeviceSettingsModel {
                 read_only,
                 value,
             } => {
-                // TODO reuse EqualizerLine so that the canvas cache is in effect
-                let curve_preview = widget::container(
-                    widget::canvas(equalizer_line::EqualizerLine::from_setting(
-                        setting,
-                        value.to_vec(),
-                    ))
-                    .width(Length::Fill)
-                    .height(Length::Fixed(140.0)),
-                )
-                .padding(14)
-                .width(Length::Fill)
-                .class(theme::glass_card());
+                let anim_values = self
+                    .eq_anim_values
+                    .get(&setting_id)
+                    .filter(|anim| anim.len() == value.len())
+                    .cloned()
+                    .unwrap_or_else(|| value.iter().map(|&v| f32::from(v)).collect());
+
+                let mut header_row = widget::row![
+                    widget::text::heading(translated_name),
+                    widget::space::horizontal().width(Length::Fill),
+                ]
+                .spacing(10)
+                .align_y(cosmic::iced::alignment::Vertical::Center);
 
                 if !read_only {
                     let flat_values = vec![0i16; setting.band_hz.len()];
-                    let reset_row: Element<'a, Message> = widget::row![
-                        widget::space::horizontal().width(Length::Fill),
+                    header_row = header_row.push(
                         widget::button::standard("0.0 dB")
                             .leading_icon(widget::icon::from_name("edit-undo-symbolic"))
                             .on_press(Message::SetSetting(setting_id, flat_values.into())),
-                    ]
-                    .into();
-                    std::iter::once(Element::from(curve_preview))
-                        .chain(std::iter::once(reset_row))
-                        .chain(controls::horizontal_equalizer(
+                    );
+                }
+
+                let curve_preview = widget::container(
+                    widget::column![
+                        header_row,
+                        widget::canvas(equalizer_line::EqualizerLine::from_setting_f32(
                             setting,
-                            value,
-                            move |index, value| Message::SetEqualizerBand(setting_id, index, value),
+                            anim_values,
                         ))
-                        .collect::<Vec<_>>()
-                        .into()
+                        .width(Length::Fill)
+                        .height(Length::Fixed(210.0)),
+                    ]
+                    .spacing(10),
+                )
+                .padding(16)
+                .width(Length::Fill)
+                .class(theme::studio_panel());
+
+                if !read_only {
+                    vec![
+                        Element::from(curve_preview),
+                        controls::studio_equalizer_bands(setting, value, move |index, value| {
+                            Message::SetEqualizerBand(setting_id, index, value)
+                        }),
+                    ]
+                    .into()
                 } else {
                     vec![Element::from(curve_preview)].into()
                 }
@@ -1097,6 +1244,27 @@ impl DeviceSettingsModel {
                 throttle::Action::Error(err) => Action::Task(Task::done(handle_soft_error!()(err))),
                 throttle::Action::None => Action::None,
             },
+            Message::TickAnimation => {
+                for (id, anim) in &mut self.eq_anim_values {
+                    if let Some(SettingUiState {
+                        variant_state: SettingVariantUiState::Equalizer { value, .. },
+                        ..
+                    }) = self.settings.get(id)
+                        && anim.len() == value.len()
+                    {
+                        for (a, &t) in anim.iter_mut().zip(value.iter()) {
+                            let target = f32::from(t);
+                            let diff = target - *a;
+                            if diff.abs() <= 0.05 {
+                                *a = target;
+                            } else {
+                                *a += diff * 0.30;
+                            }
+                        }
+                    }
+                }
+                Action::None
+            }
             Message::Disconnect => Action::Disconnect,
         }
     }

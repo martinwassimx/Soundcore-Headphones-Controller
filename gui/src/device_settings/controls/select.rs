@@ -1,13 +1,123 @@
 use std::borrow::Cow;
 
 use cosmic::{
-    Element,
-    iced::{Length, alignment},
+    Apply, Element,
+    iced::{Color, Length, alignment},
     widget,
 };
 use openscq30_lib::settings::Select;
 
-use crate::{device_settings::labeled_setting_row, fl};
+use crate::{device_settings::labeled_setting_row, fl, theme};
+
+fn mode_accent(option: &str, index: usize) -> (Color, &'static str) {
+    let lower = option.to_ascii_lowercase();
+    if lower.contains("noise")
+        || lower.contains("anc")
+        || lower.contains("transport")
+        || lower.contains("indoor")
+        || lower.contains("outdoor")
+    {
+        (theme::CYAN_ACCENT, "audio-headphones-symbolic")
+    } else if lower.contains("transparen") || lower.contains("vocal") || lower.contains("wind") {
+        (theme::ELECTRIC_BLUE, "audio-input-microphone-symbolic")
+    } else if lower.contains("normal") || lower.contains("off") {
+        (theme::VIOLET_ACCENT, "audio-volume-medium-symbolic")
+    } else {
+        let palette = [
+            theme::CYAN_ACCENT,
+            theme::ELECTRIC_BLUE,
+            theme::VIOLET_ACCENT,
+        ];
+        (palette[index % palette.len()], "audio-x-generic-symbolic")
+    }
+}
+
+pub fn mode_selector_cards<'a, M>(
+    name: Cow<'a, str>,
+    setting: &'a Select,
+    value: &str,
+    on_change: impl Fn(&str) -> M + Send + Sync + Clone + 'static,
+) -> Element<'a, M>
+where
+    M: Clone + 'static,
+{
+    let tiles: Vec<Element<'a, M>> = setting
+        .options
+        .iter()
+        .zip(setting.localized_options.iter())
+        .enumerate()
+        .map(|(idx, (raw_opt, label))| {
+            let is_active = raw_opt == value;
+            let (accent, icon_name) = mode_accent(raw_opt, idx);
+            let on_change = on_change.clone();
+            let raw_owned = raw_opt.to_string();
+
+            widget::button::custom(
+                widget::column![
+                    widget::row![
+                        widget::icon::from_name(icon_name).size(22),
+                        widget::space::horizontal().width(Length::Fill),
+                        widget::container(widget::text::caption(if is_active {
+                            "ACTIVE"
+                        } else {
+                            "SELECT"
+                        }))
+                        .padding([2, 8])
+                        .class(theme::status_pill(is_active)),
+                    ]
+                    .align_y(alignment::Vertical::Center),
+                    widget::text::title4(label.as_str()),
+                ]
+                .spacing(10)
+                .width(Length::Fill),
+            )
+            .class(theme::mode_selector_button(is_active, accent))
+            .padding([14, 16])
+            .width(Length::Fill)
+            .on_press(on_change(&raw_owned))
+            .into()
+        })
+        .collect();
+
+    let count = tiles.len().max(1);
+    let cols = count.min(3);
+    let mut grid = widget::column![].spacing(10).width(Length::Fill);
+    let mut iter = tiles.into_iter();
+    loop {
+        let mut row = widget::row::with_capacity(cols)
+            .spacing(10)
+            .width(Length::Fill);
+        let mut pushed = 0;
+        for tile in iter.by_ref().take(cols) {
+            row = row.push(tile);
+            pushed += 1;
+        }
+        if pushed == 0 {
+            break;
+        }
+        for _ in pushed..cols {
+            row = row.push(widget::space::horizontal().width(Length::Fill));
+        }
+        grid = grid.push(row);
+    }
+
+    widget::column![
+        widget::row![
+            widget::text::heading(name).width(Length::Fill),
+            widget::container(widget::text::caption(format!("{count} MODES")))
+                .padding([2, 8])
+                .class(theme::status_pill(false)),
+        ]
+        .align_y(alignment::Vertical::Center),
+        grid,
+    ]
+    .spacing(12)
+    .apply(widget::container)
+    .padding([16, 18])
+    .width(Length::Fill)
+    .class(theme::glass_card())
+    .into()
+}
 
 pub fn select<'a, M>(
     name: Cow<'a, str>,

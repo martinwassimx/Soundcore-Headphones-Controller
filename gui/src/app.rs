@@ -215,7 +215,7 @@ impl Application for AppModel {
     }
 
     fn subscription(&self) -> cosmic::iced::Subscription<Self::Message> {
-        event::listen_with(|event, status, _window_id| match event {
+        let key_sub = event::listen_with(|event, status, _window_id| match event {
             event::Event::Keyboard(cosmic::iced::keyboard::Event::KeyPressed {
                 modifiers,
                 key,
@@ -229,7 +229,19 @@ impl Application for AppModel {
                 })
             }
             _ => None,
-        })
+        });
+
+        let is_animating = matches!(
+            &self.screen,
+            Screen::DeviceSettings(model) if model.is_animating()
+        );
+        if is_animating {
+            let tick_sub = cosmic::iced::time::every(std::time::Duration::from_millis(16))
+                .map(|_| Message::DeviceSettingsScreen(device_settings::Message::TickAnimation));
+            cosmic::iced::Subscription::batch([key_sub, tick_sub])
+        } else {
+            key_sub
+        }
     }
 
     fn nav_model(&self) -> Option<&nav_bar::Model> {

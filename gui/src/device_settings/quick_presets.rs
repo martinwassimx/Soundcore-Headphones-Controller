@@ -90,32 +90,68 @@ impl QuickPresetsModel {
 
         if let Some(quick_presets) = &self.quick_presets {
             let list: Element<'_, Message> = if quick_presets.is_empty() {
-                widget::container(widget::text::body(fl!("create-quick-preset")))
-                    .padding(24)
-                    .width(Length::Fill)
-                    .class(theme::glass_card())
-                    .into()
-            } else {
-                widget::column(quick_presets.iter().enumerate().map(|(i, preset)| {
-                    widget::row![
-                        widget::text::heading(&preset.name).width(Length::Fill),
-                        widget::button::custom(widget::text::body(fl!("activate")))
-                            .class(theme::primary_glow_button())
-                            .padding([7, 14])
-                            .on_press(Message::ActivateQuickPreset(i)),
-                        widget::button::standard(fl!("edit")).on_press(Message::EditQuickPreset(i)),
-                        widget::button::destructive(fl!("delete"))
-                            .on_press(Message::ShowDeleteQuickPresetDialog(i)),
+                widget::container(
+                    widget::column![
+                        widget::icon::from_name("audio-x-generic-symbolic").size(40),
+                        widget::text::title4(fl!("quick-presets")),
+                        widget::text::body(fl!("create-quick-preset")),
                     ]
-                    .spacing(8)
-                    .align_y(alignment::Vertical::Center)
-                    .apply(widget::container)
-                    .padding([12, 16])
-                    .width(Length::Fill)
-                    .class(theme::glass_card())
-                    .into()
-                }))
-                .spacing(10)
+                    .spacing(10)
+                    .align_x(alignment::Horizontal::Center),
+                )
+                .padding(32)
+                .width(Length::Fill)
+                .class(theme::glass_card())
+                .into()
+            } else {
+                widget::responsive(move |size| {
+                    let cols = if size.width >= 680.0 { 2 } else { 1 };
+                    let indexed: Vec<(usize, &QuickPreset)> =
+                        quick_presets.iter().enumerate().collect();
+                    let rows: Vec<Element<'_, Message>> = indexed
+                        .chunks(cols)
+                        .map(|chunk| {
+                            let mut row = widget::row::with_capacity(cols)
+                                .spacing(12)
+                                .width(Length::Fill);
+                            for &(i, preset) in chunk {
+                                let card = widget::column![
+                                    widget::row![
+                                        widget::icon::from_name("audio-headphones-symbolic")
+                                            .size(20),
+                                        widget::text::title4(&preset.name).width(Length::Fill),
+                                    ]
+                                    .spacing(10)
+                                    .align_y(alignment::Vertical::Center),
+                                    widget::row![
+                                        widget::button::custom(widget::text::body(fl!("activate")))
+                                            .class(theme::primary_glow_button())
+                                            .padding([8, 16])
+                                            .on_press(Message::ActivateQuickPreset(i)),
+                                        widget::button::standard(fl!("edit"))
+                                            .on_press(Message::EditQuickPreset(i)),
+                                        widget::button::destructive(fl!("delete"))
+                                            .on_press(Message::ShowDeleteQuickPresetDialog(i)),
+                                    ]
+                                    .spacing(8)
+                                    .align_y(alignment::Vertical::Center),
+                                ]
+                                .spacing(12)
+                                .apply(widget::container)
+                                .padding([16, 18])
+                                .width(Length::Fill)
+                                .class(theme::glass_card());
+                                row = row.push(card);
+                            }
+                            for _ in chunk.len()..cols {
+                                row = row.push(widget::space::horizontal().width(Length::Fill));
+                            }
+                            row.into()
+                        })
+                        .collect();
+
+                    widget::column(rows).spacing(12).width(Length::Fill).into()
+                })
                 .into()
             };
 

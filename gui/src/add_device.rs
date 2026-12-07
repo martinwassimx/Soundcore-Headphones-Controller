@@ -13,7 +13,11 @@ use openscq30_lib::{
 use strum::IntoEnumIterator;
 use tracing::error;
 
-use crate::{fl, product_catalog, theme};
+use crate::{
+    fl,
+    product_catalog::{self, DeviceCategory},
+    theme,
+};
 
 pub struct AddDeviceModel {
     stage: Stage,
@@ -29,6 +33,7 @@ enum Stage {
 
 struct ModelSelectionModel {
     search_query: String,
+    selected_category: Option<DeviceCategory>,
     search_widget_id: widget::Id,
     device_models_localized_lowercase: Vec<String>,
     device_models_lowercase: Vec<String>,
@@ -45,6 +50,7 @@ struct SelectDeviceModel {
 #[allow(clippy::enum_variant_names)]
 pub enum Message {
     SetDeviceModelSearchQuery(String),
+    SelectCategory(Option<DeviceCategory>),
     SelectModel(DeviceModel, bool),
     SelectDevice(usize, bool),
     SetDeviceList(Vec<ConnectionDescriptor>, bool),
@@ -65,6 +71,7 @@ impl AddDeviceModel {
             session,
             stage: Stage::ModelSelection(ModelSelectionModel {
                 search_query: String::new(),
+                selected_category: None,
                 search_widget_id: widget::Id::unique(),
                 device_models_localized_lowercase: DeviceModel::iter()
                     .map(|model| model.translate().to_lowercase())
@@ -92,6 +99,11 @@ impl AddDeviceModel {
             .zip(&ui_model.device_models_localized_lowercase)
             .map(|tuple| (tuple.0.0, tuple.0.1, tuple.1))
             .filter_map(|(device_model, model_name, localized_name)| {
+                if let Some(category) = ui_model.selected_category
+                    && product_catalog::product_info(device_model).category != category
+                {
+                    return None;
+                }
                 let maybe_index = localized_name.find(&search_query_lowercase);
                 // Only search by model name if the search query is long enough to prevent including,
                 // for example, all a30* devices when someone searches "30" to find "Soundcore Q30"
@@ -108,10 +120,11 @@ impl AddDeviceModel {
             .map(|(device_model, _)| device_model)
             .collect();
 
+        let model_count = filtered_models.len();
         widget::responsive(move |size| {
-            let columns = if size.width >= 960.0 {
+            let columns = if size.width >= 1020.0 {
                 3
-            } else if size.width >= 600.0 {
+            } else if size.width >= 640.0 {
                 2
             } else {
                 1
@@ -121,35 +134,70 @@ impl AddDeviceModel {
                 .chunks(columns)
                 .map(|chunk| {
                     let mut row = widget::row::with_capacity(columns)
-                        .spacing(12)
+                        .spacing(14)
                         .width(Length::Fill);
                     for &device_model in chunk {
                         let info = product_catalog::product_info(device_model);
-                        let card = widget::button::custom(
-                            widget::row![
-                                widget::icon::icon(info.category.icon()).size(48),
+                        let card_inner: Element<'_, Message> = match info.category {
+                            DeviceCategory::OverEarHeadphones | DeviceCategory::PortableSpeaker => {
+                                widget::column![
+                                    widget::container(product_catalog::product_visual(
+                                        device_model,
+                                        108.0
+                                    ))
+                                    .width(Length::Fill)
+                                    .height(Length::Fixed(122.0))
+                                    .center(Length::Fill)
+                                    .class(theme::product_stage()),
+                                    widget::row![
+                                        widget::container(widget::text::caption(info.model_code))
+                                            .padding([2, 8])
+                                            .class(theme::accent_pill(theme::CYAN_ACCENT)),
+                                        widget::text::caption(info.category.label()),
+                                    ]
+                                    .spacing(8)
+                                    .align_y(alignment::Vertical::Center),
+                                    widget::text::title4(device_model.translate()),
+                                    widget::text::caption(info.summary),
+                                ]
+                                .spacing(7)
+                                .width(Length::Fill)
+                                .into()
+                            }
+                            _ => widget::row![
+                                widget::container(product_catalog::product_visual(
+                                    device_model,
+                                    74.0
+                                ))
+                                .width(Length::Fixed(88.0))
+                                .height(Length::Fixed(88.0))
+                                .center(Length::Fixed(88.0))
+                                .class(theme::product_stage()),
                                 widget::column![
                                     widget::text::heading(device_model.translate()),
                                     widget::row![
                                         widget::container(widget::text::caption(info.model_code))
                                             .padding([2, 8])
                                             .class(theme::status_pill(true)),
-                                        widget::text::caption(info.category.label()),
+                                        widget::text::caption(info.category.short_label()),
                                     ]
                                     .spacing(6)
                                     .align_y(alignment::Vertical::Center),
                                     widget::text::caption(info.summary),
                                 ]
-                                .spacing(4)
+                                .spacing(5)
                                 .width(Length::Fill),
                             ]
-                            .spacing(12)
-                            .align_y(alignment::Vertical::Center),
-                        )
-                        .class(theme::product_card_button())
-                        .padding([14, 16])
-                        .width(Length::Fill)
-                        .on_press(Message::SelectModel(device_model, false));
+                            .spacing(14)
+                            .align_y(alignment::Vertical::Center)
+                            .into(),
+                        };
+
+                        let card = widget::button::custom(card_inner)
+                            .class(theme::product_card_button())
+                            .padding([14, 16])
+                            .width(Length::Fill)
+                            .on_press(Message::SelectModel(device_model, false));
                         row = row.push(card);
                     }
                     for _ in chunk.len()..columns {
@@ -159,25 +207,58 @@ impl AddDeviceModel {
                 })
                 .collect::<Vec<Element<'_, Message>>>();
 
+            let mut filter_chips = widget::row![
+                widget::button::custom(widget::text::caption("All"))
+                    .class(theme::category_chip_button(
+                        ui_model.selected_category.is_none()
+                    ))
+                    .padding([6, 14])
+                    .on_press(Message::SelectCategory(None)),
+            ]
+            .spacing(8)
+            .align_y(alignment::Vertical::Center);
+            for cat in DeviceCategory::FILTER_CATEGORIES {
+                let is_selected = ui_model.selected_category == Some(cat);
+                filter_chips = filter_chips.push(
+                    widget::button::custom(widget::text::caption(cat.short_label()))
+                        .class(theme::category_chip_button(is_selected))
+                        .padding([6, 14])
+                        .on_press(Message::SelectCategory(Some(cat))),
+                );
+            }
+
             widget::column![
                 widget::container(
                     widget::column![
-                        widget::text::title2(fl!("select-device-model")),
+                        widget::row![
+                            widget::text::title2(fl!("select-device-model")).width(Length::Fill),
+                            widget::container(widget::text::caption(format!(
+                                "{model_count} MODELS"
+                            )))
+                            .padding([3, 10])
+                            .class(theme::status_pill(true)),
+                        ]
+                        .align_y(alignment::Vertical::Center),
                         widget::search_input(fl!("device-model"), &ui_model.search_query)
                             .id(ui_model.search_widget_id.clone())
                             .on_input(Message::SetDeviceModelSearchQuery),
+                        widget::scrollable(filter_chips).direction(
+                            cosmic::iced::widget::scrollable::Direction::Horizontal(
+                                cosmic::iced::widget::scrollable::Scrollbar::hidden(),
+                            ),
+                        ),
                     ]
-                    .spacing(10),
+                    .spacing(12),
                 )
-                .padding([16, 20])
+                .padding([18, 22])
                 .width(Length::Fill)
                 .class(theme::hero_banner()),
-                widget::scrollable(widget::column(rows).spacing(12).width(Length::Fill))
+                widget::scrollable(widget::column(rows).spacing(14).width(Length::Fill))
                     .width(Length::Fill)
                     .height(Length::Fill),
             ]
-            .spacing(14)
-            .padding([16, 20])
+            .spacing(16)
+            .padding([18, 24])
             .into()
         })
         .into()
@@ -189,12 +270,14 @@ impl AddDeviceModel {
                 widget::container(
                     widget::column![
                         widget::row![
-                            widget::icon::icon(
-                                product_catalog::product_info(ui_model.device_model)
-                                    .category
-                                    .icon()
-                            )
-                            .size(40),
+                            widget::container(product_catalog::product_visual(
+                                ui_model.device_model,
+                                56.0
+                            ))
+                            .width(Length::Fixed(68.0))
+                            .height(Length::Fixed(68.0))
+                            .center(Length::Fixed(68.0))
+                            .class(theme::product_stage()),
                             widget::text::title2(fl!(
                                 "select-your",
                                 name = ui_model.device_model.translate()
@@ -326,6 +409,11 @@ impl AddDeviceModel {
             Message::SetDeviceModelSearchQuery(query) => {
                 if let Stage::ModelSelection(ref mut ui_model) = self.stage {
                     ui_model.search_query = query;
+                }
+            }
+            Message::SelectCategory(category) => {
+                if let Stage::ModelSelection(ref mut ui_model) = self.stage {
+                    ui_model.selected_category = category;
                 }
             }
             Message::SelectModel(device_model, is_demo_mode) => {
